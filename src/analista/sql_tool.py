@@ -94,7 +94,9 @@ class SQLRunner:
     def __exit__(self, *exc) -> None:
         self.close()
 
-    def run(self, sql: str) -> QueryResult:
+    def run(self, sql: str, max_rows: int | None = None) -> QueryResult:
+        """`max_rows` permite un límite menor para una consulta (p. ej., lo que ve el LLM)."""
+        limit = self.max_rows if max_rows is None else min(max_rows, self.max_rows)
         qid = f"q{next(self._ids)}"
         sql = sql.strip().rstrip(";").strip()
         problem = self.validate(sql)
@@ -114,7 +116,7 @@ class SQLRunner:
             try:
                 cur = self.con.execute(sql)
                 columns = [d[0] for d in cur.description]
-                rows = cur.fetchmany(self.max_rows + 1)
+                rows = cur.fetchmany(limit + 1)
             except duckdb.Error as e:
                 elapsed = time.perf_counter() - start
                 msg = (
@@ -128,8 +130,8 @@ class SQLRunner:
                 timer.cancel()
             elapsed = time.perf_counter() - start
 
-        truncated = len(rows) > self.max_rows
-        rows = rows[: self.max_rows]
+        truncated = len(rows) > limit
+        rows = rows[:limit]
         return QueryResult(
             qid, sql, ok=True, columns=columns,
             rows=[[_jsonable(v) for v in r] for r in rows],

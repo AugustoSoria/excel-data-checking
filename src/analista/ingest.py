@@ -67,6 +67,7 @@ class ColumnInfo:
     name: str          # nombre normalizado (el que se usa en SQL)
     original: str      # encabezado tal como venía en el archivo
     kind: str          # integer | float | date | datetime | text
+    unit: str | None = None  # "%" si los valores venían como porcentaje (5% → 5)
 
 
 @dataclass
@@ -284,7 +285,8 @@ def _rows_to_table(rows: list[list[object]], name: str, source: str, delimiter: 
         values = [r[j] for r in body]
         series, kind, col_warnings = infer_column(values, default_decimal_comma)
         warnings.extend(f"Columna '{original or col}': {w}" for w in col_warnings)
-        columns.append(ColumnInfo(col, original or col, kind))
+        unit = "%" if kind in ("integer", "float") and _had_percent(values) else None
+        columns.append(ColumnInfo(col, original or col, kind, unit))
         data[col] = series
 
     df = pd.DataFrame(data, index=range(len(body)))
@@ -371,6 +373,10 @@ def _as_text(values: list[object]) -> pd.Series:
             return str(int(v))
         return str(v)
     return pd.Series([fmt(v) for v in values], dtype=object)
+
+
+def _had_percent(values: list[object]) -> bool:
+    return any(isinstance(v, str) and v.rstrip().endswith("%") for v in values)
 
 
 def _has_leading_zero_codes(strings: list[str]) -> bool:
@@ -467,7 +473,7 @@ def _try_numeric(values, nonnull, strings, default_decimal_comma):
     if failed:
         warns.append(_failed_msg(failed, "número"))
     if percent:
-        warns.append("tenía valores con '%'; se guardaron como número (12,5% → 12.5).")
+        warns.append("tenía valores con '%'; se guardaron como número de porcentaje (12,5% → 12.5).")
     # Entero si todo vino sin parte decimal: los strings "2,0" o "2.0" cuentan como decimales,
     # los float de Excel cuentan como enteros si su valor es entero (Excel no distingue).
     is_int = all(

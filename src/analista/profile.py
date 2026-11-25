@@ -25,6 +25,7 @@ class ColumnProfile:
     name: str
     original: str
     kind: str
+    unit: str | None
     nulls: int
     distinct: int
     min: object = None
@@ -59,7 +60,7 @@ def profile_table(table: TableInfo, runner: SQLRunner) -> TableProfile:
         nulls, distinct = con.execute(
             f"SELECT count(*) - count({col}), approx_count_distinct({col}) FROM {t}"
         ).fetchone()
-        p = ColumnProfile(c.name, c.original, c.kind, int(nulls), int(distinct))
+        p = ColumnProfile(c.name, c.original, c.kind, c.unit, int(nulls), int(distinct))
         if c.kind in ("integer", "float"):
             mn, mx, mean = con.execute(f"SELECT min({col}), max({col}), avg({col}) FROM {t}").fetchone()
             p.min, p.max, p.mean = mn, mx, None if mean is None else round(float(mean), 4)
@@ -94,6 +95,9 @@ def render_profiles(profiles: list[TableProfile]) -> str:
         for c in p.columns:
             if c.kind in ("integer", "float"):
                 detail = f"min={fmt_value(c.min)} max={fmt_value(c.max)} media={fmt_value(c.mean)}"
+                if c.unit == "%":
+                    # Sin esto el modelo restaba el porcentaje como si fuera un importe.
+                    detail += " | PORCENTAJE: 5 significa 5 % (para aplicarlo, dividir por 100)"
             elif c.kind in ("date", "datetime"):
                 detail = f"desde {c.min} hasta {c.max}"
             else:
