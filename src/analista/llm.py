@@ -44,6 +44,9 @@ def make_llm(model: str | None = None, api_key: str | None = None) -> BaseChatMo
         api_key=key,
         temperature=0,
         reasoning_effort="low",  # gpt-oss: razonamiento corto, menos tokens por llamada
-        max_retries=2,
+        # PARCHE: el plan gratis de Groq da 8.000 tokens/min y una pregunta compleja usa más.
+        # El cliente espera lo que indica Groq (retry-after) y reintenta. La solución de fondo es
+        # gastar menos tokens por pregunta; el fallback a otro modelo llega en la etapa 8.
+        max_retries=6,
         request_timeout=60,
     )

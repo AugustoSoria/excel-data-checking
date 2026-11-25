@@ -1,0 +1,145 @@
+"""Reporter: arma el informe final en Markdown.
+
+El informe lo arma código, no un LLM: las respuestas ya verificadas se copian tal cual, así
+ningún número cambia en el último paso. El LLM interviene solo cuando hubo varias
+subpreguntas, para escribir una conclusión que responda la pregunta original; esa conclusión
+cita las consultas [qN] y pasa por la misma verificación determinista que el Critic. Si no la
+pasa, el informe sale sin conclusión (y lo aclara).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from .analyst import Respuesta, structure_answer
+from .common import sum_tokens, text_of, uncited_numbers
+from .critic import verify_figures
+
+CONCLUSION_PROMPT = """\
+Escribís la conclusión de un informe de datos. Recibís la pregunta del usuario y las \
+respuestas ya verificadas a cada subpregunta, con sus cifras y la consulta de origen (qN).
+
+- Respondé la pregunta original en 2 a 5 oraciones, en su idioma.
+- Usá solo las cifras provistas. Después de cada número poné el id de su consulta entre \
+corchetes, por ejemplo "64.110,85 [q2]". No calcules números nuevos.
+- No repitas todo el detalle: sintetizá lo importante.
+- Texto normal, sin JSON ni títulos."""
+
+
+@dataclass
+class ReportResult:
+    markdown: str
+    conclusion: Respuesta | None = None  # conclusión verificada (texto y cifras)
+    conclusion_error: str | None = None
+    tokens: dict[str, int] = field(default_factory=dict)        # modelo principal
+    small_tokens: dict[str, int] = field(default_factory=dict)  # modelo chico
+
+
+def build_report(
+    question: str,
+    results: list[dict],
+    data_warnings: list[str],
+    llm: BaseChatModel | None = None,
+    llm_small: BaseChatModel | None = None,
+) -> ReportResult:
+    """`results`: una entrada por subpregunta (ver pipeline.py)."""
+    answered = [r for r in results if r["answer"]]
+    report = ReportResult(markdown="")
+
+    conclusion_md = None
+    if len(results) > 1 and answered and llm is not None:
+        conclusion_md = _conclusion(question, answered, llm, llm_small or llm, report)
+
+    md = [f"# {question}", ""]
+    if len(results) == 1:
+        md += [_answer_text(results[0]), ""]
+    else:
+        if conclusion_md:
+            md += [conclusion_md, ""]
+        for r in results:
+            md += [f"## {r['question']}", "", _answer_text(r), ""]
+
+    warnings = _warnings(results, report)
+    if warnings:
+        md += ["## Advertencias", "", *[f"- {w}" for w in warnings], ""]
+    if data_warnings:
+        md += ["## Sobre los datos", "", *[f"- {w}" for w in data_warnings], ""]
+
+    used = _cited_queries(results, report)
+    if used:
+        md += ["## Cómo se calculó", ""]
+        for q in used:
+            md += [f"**{q['query_id']}**: {q.get('proposito', '')}", "", "```sql", q["sql"], "```", ""]
+    report.markdown = "\n".join(md).rstrip() + "\n"
+    return report
+
+
+def _answer_text(r: dict) -> str:
+    if r["answer"]:
+        return r["answer"].respuesta
+    return f"No se pudo responder: {r.get('error') or 'error desconocido'}"
+
+
+def _warnings(results: list[dict], report: ReportResult) -> list[str]:
+    out: list[str] = []
+    for r in results:
+        if r["answer"]:
+            out += r["answer"].advertencias
+        if r.get("uncited"):
+            prefix = f"En «{r['question']}», e" if len(results) > 1 else "E"
+            out.append(f"{prefix}stos números no se pudieron verificar contra una consulta: {', '.join(r['uncited'])}.")
+        critic = r.get("critic")
+        if critic and not critic.approved:
+            prefix = f"En «{r['question']}», " if len(results) > 1 else ""
+            out += [f"{prefix}el revisor señaló un posible problema que no se pudo corregir: {p}"
+                    for p in critic.problems]
+        elif critic and critic.layer == "sin_revisar":
+            out.append(f"La respuesta a «{r['question']}» no pudo ser revisada.")
+    if report.conclusion_error:
+        out.append("No se incluyó una conclusión general porque no se pudieron verificar sus cifras.")
+    return list(dict.fromkeys(w.strip() for w in out if w.strip()))  # sin duplicados, en orden
+
+
+def _cited_queries(results: list[dict], report: ReportResult) -> list[dict]:
+    ids: list[str] = []
+    for r in results:
+        if r["answer"]:
+            ids += [c.query_id for c in r["answer"].cifras]
+    if report.conclusion is not None:
+        ids += [c.query_id for c in report.conclusion.cifras]
+    by_id = {q["query_id"]: q for r in results for q in r["queries"] if q["ok"]}
+    return [by_id[i] for i in dict.fromkeys(ids) if i in by_id]
+
+
+def _conclusion(question, answered, llm, llm_small, report: ReportResult) -> str | None:
+    parts = []
+    for r in answered:
+        cifras = "\n".join(f"  - {c.descripcion}: {c.valor} [{c.query_id}]" for c in r["answer"].cifras)
+        parts.append(f"Subpregunta: {r['question']}\nRespuesta: {r['answer'].respuesta}\nCifras:\n{cifras or '  (ninguna)'}")
+    prompt = [SystemMessage(CONCLUSION_PROMPT),
+              HumanMessage(f"Pregunta del usuario: {question}\n\n" + "\n\n".join(parts))]
+    reply = llm.invoke(prompt)
+    report.tokens = sum_tokens([reply])
+    text = text_of(reply).strip()
+    if not text:
+        report.conclusion_error = "conclusión vacía"
+        return None
+    pending = uncited_numbers(text, exempt=question)
+    if pending:
+        report.conclusion_error = f"la conclusión tiene números sin cita: {', '.join(pending)}"
+        return None
+
+    queries = [q for r in answered for q in r["queries"]]
+    llm_json = llm_small.bind(response_format={"type": "json_object"})
+    parsed, error, small_tokens = structure_answer(text, queries, llm_json)
+    report.small_tokens = small_tokens
+    problems = verify_figures(parsed.cifras, queries) if error is None else [error]
+    if problems:
+        report.conclusion_error = "; ".join(problems)
+        return None
+    report.conclusion = parsed
+    return parsed.respuesta
+

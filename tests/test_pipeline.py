@@ -1,0 +1,243 @@
+"""Tests del grafo completo (Planner → Analyst ⇄ Critic → Reporter) con LLMs simulados.
+
+El modelo "grande" recibe: decisiones del Analyst, veredictos del Critic y la conclusión del
+Reporter. El "chico": el plan y las extracciones de cifras. Cada test arma el guion exacto
+de llamadas, así también se verifica que no haya llamadas de más.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from analista.agents import pipeline as P
+from analista.agents.analyst import Cifra
+from analista.agents.critic import value_in, verify_figures
+from analista.agents.pipeline import run_pipeline
+from fakes import ScriptedLLM, as_json, cifra, extraction, final, sql
+
+APROBADO = {"aprobado": True, "problemas": [], "instrucciones": ""}
+
+
+def plan(*subqs):
+    return as_json({"subpreguntas": list(subqs)})
+
+
+def rechazo(problema, instrucciones="corregí"):
+    return as_json({"aprobado": False, "problemas": [problema], "instrucciones": instrucciones})
+
+
+@pytest.fixture
+def data(write_csv, load):
+    csv = write_csv(
+        "Producto;Ventas;Descuento\nA;10;5%\nB;20;0%\nC;30;10%\nTotal;60;\n", name="ventas.csv"
+    )
+    return load(csv)
+
+
+def run(data, big, small, question="¿Cuánto se vendió?"):
+    ingest, runner = data
+    llm, llm_small = ScriptedLLM(big, "grande"), ScriptedLLM(small, "chico")
+    res = run_pipeline(question, ingest, runner, llm, llm_small)
+    assert llm.script == [] and llm_small.script == [], "sobraron respuestas: hubo menos llamadas de las esperadas"
+    return res, llm, llm_small
+
+
+def test_pregunta_simple_aprobada(data):
+    res, llm, small = run(
+        data,
+        big=[sql("SELECT sum(ventas) AS total FROM ventas"), final("Se vendieron 60 [q1] unidades."), as_json(APROBADO)],
+        small=[plan("¿Cuánto se vendió?"), extraction([cifra(60, "q1", "total")])],
+    )
+    assert res.plan == ["¿Cuánto se vendió?"]
+    assert len(res.results) == 1 and res.results[0]["critic"].approved
+    md = res.report_markdown
+    assert md.startswith("# ¿Cuánto se vendió?")
+    assert "Se vendieron 60 unidades." in md
+    assert "## Cómo se calculó" in md and "SELECT sum(ventas)" in md
+    # Las advertencias de la ingesta llegan al informe.
+    assert "## Sobre los datos" in md and "Total" in md
+    assert "## Advertencias" not in md
+    # El revisor vio la consulta y su resultado.
+    critic_prompt = llm.calls[2]["messages"][1].content
+    assert "SELECT sum(ventas)" in critic_prompt and "60" in critic_prompt
+
+
+def test_cifra_que_no_esta_en_el_resultado_vuelve_al_analyst_sin_gastar_llm(data):
+    res, llm, _ = run(
+        data,
+        big=[
+            sql("SELECT sum(ventas) FROM ventas"), final("Se vendieron 61 [q1]."),   # cifra mal copiada
+            sql("SELECT sum(ventas) FROM ventas"), final("Se vendieron 60 [q2]."),   # segundo intento
+            as_json(APROBADO),
+        ],
+        small=[plan("¿Cuánto se vendió?"), extraction([cifra(61, "q1")]), extraction([cifra(60, "q2")])],
+    )
+    first, second = res.attempts
+    assert first["critic"].layer == "determinista" and not first["critic"].approved
+    assert second["critic"].approved and second["revision"] == 1
+    # El segundo intento del Analyst recibió la devolución del revisor.
+    retry_prompt = llm.calls[2]["messages"][1].content
+    assert "revisor rechazó" in retry_prompt and "61" in retry_prompt
+    assert "Se vendieron 60." in res.report_markdown
+
+
+def test_rechazo_del_critic_llm_y_correccion(data):
+    res, llm, _ = run(
+        data,
+        big=[
+            sql("SELECT sum(ventas - descuento) FROM ventas"), final("Neto: 45 [q1]."),
+            rechazo("descuento es un porcentaje, no un monto", "usá ventas * (1 - descuento/100)"),
+            sql("SELECT sum(ventas * (1 - descuento/100)) FROM ventas"), final("Neto: 56.5 [q2]."),
+            as_json(APROBADO),
+        ],
+        small=[plan("¿Venta neta?"), extraction([cifra(45, "q1")]), extraction([cifra(56.5, "q2")])],
+        question="¿Venta neta?",
+    )
+    assert [a["critic"].approved for a in res.attempts] == [False, True]
+    assert "usá ventas * (1 - descuento/100)" in llm.calls[3]["messages"][1].content
+    assert "Neto: 56.5." in res.report_markdown
+    assert "## Advertencias" not in res.report_markdown
+
+
+def test_respeta_maximo_de_revisiones_y_avisa(data):
+    res, llm, _ = run(
+        data,
+        big=[
+            sql("SELECT 1"), final("Uno [q1]."), rechazo("problema A"),
+            sql("SELECT 1"), final("Uno [q2]."), rechazo("problema B"),
+        ],
+        small=[plan("¿X?"), extraction([cifra(1, "q1")]), extraction([cifra(1, "q2")])],
+        question="¿X?",
+    )
+    assert len(res.attempts) == P.MAX_REVISIONS + 1
+    assert len(res.results) == 1  # la respuesta se conserva...
+    md = res.report_markdown
+    assert "Uno." in md
+    assert "problema B" in md and "no se pudo corregir" in md  # ...con el problema a la vista
+
+
+def test_varias_subpreguntas_con_conclusion_verificada(data):
+    res, llm, _ = run(
+        data,
+        big=[
+            sql("SELECT sum(ventas) FROM ventas"), final("Total 60 [q1]."), as_json(APROBADO),
+            sql("SELECT max(ventas) FROM ventas"), final("Máximo 30 [q2]."), as_json(APROBADO),
+            final("Se vendieron 60 [q1] y el mayor producto vendió 30 [q2]."),  # conclusión
+        ],
+        small=[
+            plan("¿Total?", "¿Máximo?"),
+            extraction([cifra(60, "q1")]), extraction([cifra(30, "q2")]),
+            extraction([cifra(60, "q1"), cifra(30, "q2")]),
+        ],
+        question="Resumen de ventas",
+    )
+    md = res.report_markdown
+    assert "Se vendieron 60 y el mayor producto vendió 30." in md
+    assert "## ¿Total?" in md and "## ¿Máximo?" in md
+    # La segunda subpregunta recibió la respuesta de la primera como contexto.
+    assert "Total 60." in llm.calls[3]["messages"][1].content
+
+
+def test_conclusion_con_cifra_falsa_se_descarta(data):
+    res, _, _ = run(
+        data,
+        big=[
+            sql("SELECT 60"), final("Total 60 [q1]."), as_json(APROBADO),
+            sql("SELECT 30"), final("Máximo 30 [q2]."), as_json(APROBADO),
+            final("Se vendieron 999 [q1]."),
+        ],
+        small=[plan("¿Total?", "¿Máximo?"), extraction([cifra(60, "q1")]), extraction([cifra(30, "q2")]),
+               extraction([cifra(999, "q1")])],
+        question="Resumen",
+    )
+    md = res.report_markdown
+    assert "999" not in md
+    assert "No se incluyó una conclusión general" in md
+
+
+def test_conclusion_con_numeros_sin_citar_se_descarta(data):
+    res, _, small = run(
+        data,
+        big=[
+            sql("SELECT 60"), final("Total 60 [q1]."), as_json(APROBADO),
+            sql("SELECT 30"), final("Máximo 30 [q2]."), as_json(APROBADO),
+            final("Se vendieron unas 75 unidades en 2026."),
+        ],
+        small=[plan("¿Total?", "¿Máximo?"), extraction([cifra(60, "q1")]), extraction([cifra(30, "q2")])],
+        question="Resumen",
+    )
+    assert "75" not in res.report_markdown
+
+
+def test_plan_invalido_usa_la_pregunta_original(data):
+    res, _, _ = run(
+        data,
+        big=[sql("SELECT 60"), final("60 [q1]"), as_json(APROBADO)],
+        small=[as_json({"otra_cosa": 1}), as_json({"subpreguntas": []}), extraction([cifra(60, "q1")])],
+    )
+    assert res.plan == ["¿Cuánto se vendió?"] and res.plan_fallback
+
+
+def test_analyst_fallido_no_se_revisa(data):
+    big = [sql("SELECT nada FROM ventas") for _ in range(4)]
+    res, _, _ = run(data, big=big, small=[plan("¿Cuánto se vendió?")])
+    assert res.results[0]["status"] == "sql_failed" and res.results[0]["critic"] is None
+    assert "No se pudo responder" in res.report_markdown
+
+
+def test_critic_que_no_responde_json_valido(data):
+    res, _, _ = run(
+        data,
+        big=[sql("SELECT 60"), final("60 [q1]"), final("no es json"), as_json({"aprobado": False})],
+        small=[plan("¿Cuánto se vendió?"), extraction([cifra(60, "q1")])],
+    )
+    assert res.results[0]["critic"].layer == "sin_revisar"
+    assert "no pudo ser revisada" in res.report_markdown
+
+
+# ---------------------------------------------------------------------------
+# Verificación determinista
+# ---------------------------------------------------------------------------
+
+def test_value_in_tolerancias():
+    assert value_in(127466.35, [127466.3500001])
+    assert value_in("64110.85", [64110.85])
+    assert value_in(12.35, [12.3456])            # redondeo a 2 decimales
+    assert not value_in(127000, [127466.35])     # redondeo grosero
+    assert not value_in(5, [100, 200])
+    assert value_in("Enero 2026", ["2026-01"])   # los textos no se verifican acá
+
+
+def test_verify_figures_detecta_consulta_inexistente_y_fallida():
+    queries = [{"query_id": "q1", "ok": True, "rows": [[10]], "columns": ["x"]},
+               {"query_id": "q2", "ok": False, "rows": [], "columns": []}]
+    assert verify_figures([Cifra(valor=10, query_id="q1", descripcion="d")], queries) == []
+    problems = verify_figures([Cifra(valor=10, query_id="q2", descripcion="d"),
+                               Cifra(valor=10, query_id="q7", descripcion="d")], queries)
+    assert len(problems) == 2
+
+
+def test_uncited_numbers():
+    from analista.agents.common import uncited_numbers as u
+    text = (
+        "El total es 127 466,35 [q2].\n"
+        "| Librería | 15 755,50 [q1] | 12,36 % |\n"
+        "Un gasto del 14-02-2026 superior a 40 000 de 45.120,75 [q3] en 2026.\n"
+        "Advertencias:\n- Incluye un reintegro de -1 500.\n- El total 127.466,35 coincide."
+    )
+    # 12,36 y 1 500 no tienen cita; 40 000 está en la pregunta; 127.466,35 ya se citó;
+    # la fecha y el año no cuentan.
+    assert u(text, exempt="gastos superiores a 40.000") == ["12,36", "1 500"]
+    assert u("Son 60 [q1, q2] y 3 [q2].") == []
+    assert u("| Librería | 12.3605 % [q5] |\n| Viáticos | 2.1574 % [q5] |") == []  # no partir decimales largos
+    assert u("Son 1.234,56 y 12.3605") == ["1.234,56", "12.3605"]
+
+
+def test_numeros_sin_cita_llegan_al_informe(data):
+    res, _, _ = run(
+        data,
+        big=[sql("SELECT 60"), final("Total 60 [q1], unos 7 por día."), final("Total 60 [q1], unos 7 por día."),
+             as_json(APROBADO)],
+        small=[plan("¿Cuánto se vendió?"), extraction([cifra(60, "q1")])],
+    )
+    assert "no se pudieron verificar contra una consulta: 7" in res.report_markdown

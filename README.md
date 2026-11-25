@@ -3,7 +3,7 @@
 Subí un CSV o Excel y hacé preguntas en lenguaje natural; recibí un informe con números,
 gráficos y explicación.
 
-> En construcción. Etapa actual: **2 — Analyst con autocorrección de SQL**.
+> En construcción. Etapa actual: **3 — Planner, Analyst, Critic y Reporter**.
 
 ## Instalación y tests
 
@@ -38,3 +38,18 @@ necesitan: usan un LLM simulado.
   herramientas disponibles, marca todo JSON que genera como una llamada a una herramienta
   inexistente y Groq rechaza el pedido. Los límites (reintentos, consultas, llamadas al
   modelo) los controla el grafo, no el LLM.
+- **Flujo completo** ([src/analista/agents/pipeline.py](src/analista/agents/pipeline.py)):
+  Planner → Analyst ⇄ Critic → Reporter. Las subpreguntas se procesan en secuencia (en
+  paralelo chocarían con el límite de tokens por minuto de Groq).
+- **Planner** ([planner.py](src/analista/agents/planner.py)): modelo chico; divide la pregunta
+  en 1 a 4 subpreguntas. Si falla, usa la pregunta original.
+- **Critic** ([critic.py](src/analista/agents/critic.py)): primero una verificación sin LLM
+  (cada cifra tiene que figurar en el resultado de la consulta que cita); si pasa, una
+  revisión con el modelo principal (¿la consulta responde la pregunta?, ¿se usaron bien las
+  columnas?). Puede devolver el trabajo al Analyst una vez.
+- **Reporter** ([reporter.py](src/analista/agents/reporter.py)): el informe Markdown lo arma
+  código, copiando las respuestas verificadas. Con varias subpreguntas, un LLM escribe la
+  conclusión, que pasa por la misma verificación; si no la pasa, se omite.
+- **Números sin cita**: todo número de una respuesta tiene que citar su consulta (`[qN]`),
+  salvo los que vienen en la pregunta, años y fechas. Si falta, se le pide al modelo una vez;
+  si insiste, el informe lo marca como no verificado.
