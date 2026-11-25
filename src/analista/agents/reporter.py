@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from ..charts import ChartSpec
 from .analyst import Respuesta, structure_answer
 from .common import sum_tokens, text_of, uncited_numbers
 from .critic import verify_figures
@@ -36,6 +37,7 @@ class ReportResult:
     conclusion_error: str | None = None
     tokens: dict[str, int] = field(default_factory=dict)        # modelo principal
     small_tokens: dict[str, int] = field(default_factory=dict)  # modelo chico
+    charts: list[ChartSpec] = field(default_factory=list)       # con su nombre de archivo
 
 
 def build_report(
@@ -44,10 +46,14 @@ def build_report(
     data_warnings: list[str],
     llm: BaseChatModel | None = None,
     llm_small: BaseChatModel | None = None,
+    charts: list[ChartSpec] | None = None,
 ) -> ReportResult:
-    """`results`: una entrada por subpregunta (ver pipeline.py)."""
+    """`results`: una entrada por subpregunta (ver pipeline.py). `charts`: gráficos elegidos
+    por el Visualizer; se les asigna nombre de archivo (grafico_N.png) y se insertan debajo de
+    la respuesta que respaldan. Los PNG los dibuja quien guarda el informe (output.py)."""
+    charts = [c.model_copy(update={"archivo": f"grafico_{i}.png"}) for i, c in enumerate(charts or [], start=1)]
+    report = ReportResult(markdown="", charts=charts)
     answered = [r for r in results if r["answer"]]
-    report = ReportResult(markdown="")
 
     conclusion_md = None
     if len(results) > 1 and answered and llm is not None:
@@ -55,12 +61,12 @@ def build_report(
 
     md = [f"# {question}", ""]
     if len(results) == 1:
-        md += [_answer_text(results[0]), ""]
+        md += [_answer_text(results[0]), "", *_images(charts, 0)]
     else:
         if conclusion_md:
             md += [conclusion_md, ""]
-        for r in results:
-            md += [f"## {r['question']}", "", _answer_text(r), ""]
+        for i, r in enumerate(results):
+            md += [f"## {r['question']}", "", _answer_text(r), "", *_images(charts, i)]
 
     warnings = _warnings(results, report)
     if warnings:
@@ -75,6 +81,14 @@ def build_report(
             md += [f"**{q['query_id']}**: {q.get('proposito', '')}", "", "```sql", q["sql"], "```", ""]
     report.markdown = "\n".join(md).rstrip() + "\n"
     return report
+
+
+def _images(charts: list[ChartSpec], section: int) -> list[str]:
+    out = []
+    for c in charts:
+        if c.seccion == section:
+            out += [f"![{c.titulo}]({c.archivo})", ""]
+    return out
 
 
 def _answer_text(r: dict) -> str:

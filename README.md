@@ -3,7 +3,7 @@
 Subí un CSV o Excel y hacé preguntas en lenguaje natural; recibí un informe con números,
 gráficos y explicación.
 
-> En construcción. Etapa actual: **3 — Planner, Analyst, Critic y Reporter**.
+> En construcción. Etapa actual: **4 — Gráficos e informe en PDF**.
 
 ## Instalación y tests
 
@@ -53,3 +53,13 @@ necesitan: usan un LLM simulado.
 - **Números sin cita**: todo número de una respuesta tiene que citar su consulta (`[qN]`),
   salvo los que vienen en la pregunta, años y fechas. Si falta, se le pide al modelo una vez;
   si insiste, el informe lo marca como no verificado.
+- **Visualizer** ([visualizer.py](src/analista/agents/visualizer.py) y
+  [charts.py](src/analista/charts.py)): reglas fijas calculan qué gráficos son posibles con las
+  consultas que respaldan cada respuesta (categorías → barras ordenadas; fechas → línea); el
+  modelo chico elige entre esas opciones y les pone título. Un gráfico es una especificación
+  (tipo, consulta, columnas, título) que hoy se dibuja con matplotlib y mañana puede dibujarse
+  en la web.
+- **Informe** ([output.py](src/analista/output.py), [pdf.py](src/analista/pdf.py)):
+  `save_report` escribe `informe.md`, los `grafico_N.png` y `informe.pdf` (fpdf2, Python puro).
+  El PDF solo incrusta los gráficos propios: el texto viene de un LLM que leyó datos del
+  usuario, y una ruta de imagen inyectada podría filtrar archivos del servidor.

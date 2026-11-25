@@ -11,6 +11,9 @@ dependencies = [
     "langgraph>=1.2.24",
     "langchain-groq>=1.2.1",
     "python-dotenv>=1.2.4",
+    "matplotlib>=3.11.2",
+    "markdown>=3.11.4",
+    "fpdf2>=2.9.0",
 ]
 
 [dependency-groups]

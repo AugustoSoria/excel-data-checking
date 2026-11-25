@@ -3,7 +3,7 @@
     START → planificar → analizar → verificar ─┬─→ analizar   (el Critic rechazó: reintento con su devolución)
                             ▲                  ├─→ analizar   (siguiente subpregunta)
                             └──────────────────┘
-                                               └─→ reportar → END
+                                               └─→ visualizar → reportar → END
 
 - Las subpreguntas se procesan en secuencia, no en paralelo: con el límite de tokens por
   minuto de Groq, varias en paralelo chocarían contra la cuota. Además, en secuencia cada
@@ -24,6 +24,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph import END, START, StateGraph
 
+from ..charts import ChartSpec
 from ..ingest import IngestResult
 from ..profile import profile_tables, render_profiles
 from ..sql_tool import SQLRunner
@@ -32,6 +33,7 @@ from .common import add_tokens
 from .critic import CriticResult, review
 from .planner import make_plan
 from .reporter import build_report
+from .visualizer import choose_charts
 
 MAX_REVISIONS = 1
 
@@ -49,6 +51,8 @@ class PipelineState(TypedDict, total=False):
     results: Annotated[list[dict], operator.add]
     attempts: Annotated[list[dict], operator.add]  # todos los intentos (trayectoria completa)
     usage: Annotated[list[dict], operator.add]     # tokens por agente y modelo
+    charts: list[ChartSpec]
+    charts_fallback: bool
     report: str
 
 
@@ -60,7 +64,12 @@ class PipelineResult:
     results: list[dict]
     attempts: list[dict]
     report_markdown: str
+    charts: list[ChartSpec] = field(default_factory=list)  # con nombre de archivo, en orden
+    charts_fallback: bool = False
     usage: list[dict] = field(default_factory=list)
+
+    def query(self, query_id: str) -> dict | None:
+        return next((q for a in self.attempts for q in a["queries"] if q["query_id"] == query_id), None)
 
     def tokens_by_model(self) -> dict[str, dict[str, int]]:
         out: dict[str, dict[str, int]] = {}
@@ -122,12 +131,19 @@ def build_pipeline(llm: BaseChatModel, llm_small: BaseChatModel, runner: SQLRunn
     def despues_de_verificar(state: PipelineState) -> str:
         if state.get("feedback") or state["index"] < len(state["plan"]):
             return "analizar"
-        return "reportar"
+        return "visualizar"
+
+    def visualizar(state: PipelineState) -> dict:
+        vis = choose_charts(state["question"], state["results"], llm_small)
+        return {"charts": vis.charts, "charts_fallback": vis.fallback,
+                "usage": [_usage("visualizer", "chico", vis.tokens)]}
 
     def reportar(state: PipelineState) -> dict:
-        rep = build_report(state["question"], state["results"], state["data_warnings"], llm, llm_small)
+        rep = build_report(state["question"], state["results"], state["data_warnings"], llm, llm_small,
+                           charts=state.get("charts", []))
         return {
             "report": rep.markdown,
+            "charts": rep.charts,
             "usage": [_usage("reporter", "grande", rep.tokens), _usage("reporter", "chico", rep.small_tokens)],
         }
 
@@ -135,11 +151,13 @@ def build_pipeline(llm: BaseChatModel, llm_small: BaseChatModel, runner: SQLRunn
     g.add_node("planificar", planificar)
     g.add_node("analizar", analizar)
     g.add_node("verificar", verificar)
+    g.add_node("visualizar", visualizar)
     g.add_node("reportar", reportar)
     g.add_edge(START, "planificar")
     g.add_edge("planificar", "analizar")
     g.add_edge("analizar", "verificar")
-    g.add_conditional_edges("verificar", despues_de_verificar, ["analizar", "reportar"])
+    g.add_conditional_edges("verificar", despues_de_verificar, ["analizar", "visualizar"])
+    g.add_edge("visualizar", "reportar")
     g.add_edge("reportar", END)
     return g.compile()
 
@@ -170,6 +188,8 @@ def run_pipeline(
         results=state["results"],
         attempts=state["attempts"],
         report_markdown=state["report"],
+        charts=state.get("charts", []),
+        charts_fallback=state.get("charts_fallback", False),
         usage=[u for u in state["usage"] if u["input"] or u["output"]],
     )
 
