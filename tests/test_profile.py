@@ -39,3 +39,11 @@ def test_perfil_resiste_inyeccion_en_celdas(write_csv, load):
     text = render_profiles(profile_tables(result, runner))
     assert text.count("</datos>") == 1 and text.endswith("</datos>")  # no puede cerrar el bloque
     assert "x" * 100 not in text  # los valores largos se truncan
+
+
+def test_filas_de_ejemplo_aclaran_que_son_una_muestra(write_csv, load):
+    # Caso real: el Critic tomó las filas de ejemplo como si fueran toda la tabla.
+    rows = "\n".join(f"{i};{i * 10}" for i in range(1, 13))
+    result, runner = load(write_csv(f"id;monto\n{rows}\n"))
+    text = render_profiles(profile_tables(result, runner))
+    assert "Filas de ejemplo (las primeras 5 de 12; no son todas):" in text

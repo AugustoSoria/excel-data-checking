@@ -241,3 +241,11 @@ def test_numeros_sin_cita_llegan_al_informe(data):
         small=[plan("¿Cuánto se vendió?"), extraction([cifra(60, "q1")])],
     )
     assert "no se pudieron verificar contra una consulta: 7" in res.report_markdown
+
+
+def test_uncited_numbers_ignora_fechas_y_meses():
+    from analista.agents.common import uncited_numbers as u
+    # Caso real: "2026‑01" (con guion no separable) se tomaba como los números "01", "02"...
+    text = "| 2026\u201101 | Librería | 11 728,23 [q4] |\n| 2026-02 | Gas | 3 069 [q4] |\nEn 03/2026 y el 05/01/2026."
+    assert u(text) == []
+    assert u("Subió en 2026-03 a 12,5 %.") == ["12,5"]

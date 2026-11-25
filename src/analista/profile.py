@@ -104,7 +104,9 @@ def render_profiles(profiles: list[TableProfile]) -> str:
                 detail = "top: " + ", ".join(f"{v!r} ({n})" for v, n in c.top_values)
             orig = "" if c.original == c.name else f" | {c.original!r}"
             parts.append(f"- {c.name} | {c.kind} | {c.nulls} | {c.distinct} | {detail}{orig}")
-        parts.append("Filas de ejemplo:")
+        # Aclarar que es una muestra: un revisor llegó a "verificar" totales contra estas filas
+        # como si fueran toda la tabla y rechazó resultados correctos.
+        parts.append(f"Filas de ejemplo (las primeras {len(p.sample)} de {p.row_count}; no son todas):")
         parts.append(" | ".join(c.name for c in p.columns))
         parts += [" | ".join(fmt_value(_iso(v)) for v in r) for r in p.sample]
         if p.warnings:

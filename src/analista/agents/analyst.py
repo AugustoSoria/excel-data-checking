@@ -33,6 +33,7 @@ from typing import Annotated, Any, Literal, TypedDict
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.runnables import RunnableLambda
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -193,6 +194,11 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
     system = SystemMessage(SYSTEM_PROMPT.format(max_queries=MAX_QUERIES, max_rows=LLM_MAX_ROWS))
     llm_with_sql = llm.bind_tools([TOOL_SQL], tool_choice="auto")
     llm_json = (llm_small or llm).bind(response_format={"type": "json_object"})
+    # La ejecución de SQL no es una llamada a un modelo: envuelta en un Runnable con nombre,
+    # aparece como un paso propio en las trazas (consulta, resultado o error, duración).
+    ejecutar_sql = RunnableLambda(
+        lambda q: runner.run(q["sql"], max_rows=LLM_MAX_ROWS), name="ejecutar_sql"
+    )
 
     def decidir(state: AnalystState) -> dict:
         calls = state.get("llm_calls", 0)
@@ -277,7 +283,7 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
             if len(done_queries) + len(new_queries) >= MAX_QUERIES:
                 out.append(ToolMessage("No se ejecutó: llegaste al máximo de consultas.", tool_call_id=tc_id))
                 continue
-            res = runner.run(q.sql, max_rows=LLM_MAX_ROWS)
+            res = ejecutar_sql.invoke({"proposito": q.proposito, "sql": q.sql})
             errors = 0 if res.ok else errors + 1
             new_queries.append({
                 "query_id": res.query_id, "proposito": q.proposito, "sql": res.sql, "ok": res.ok,
@@ -318,7 +324,7 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
     g.add_edge("decidir", "actuar")
     g.add_conditional_edges("actuar", siguiente, ["decidir", "estructurar", END])
     g.add_edge("estructurar", END)
-    return g.compile()
+    return g.compile(name="analyst")
 
 
 def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuesta, str | None, dict]:

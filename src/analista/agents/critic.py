@@ -22,6 +22,7 @@ from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, Field, model_validator
 
 from .analyst import Cifra, Respuesta
@@ -43,6 +44,9 @@ distorsionan el resultado, filas contadas dos veces.
 exageradas, causas que los datos no demuestran).
 - Omite algo sin lo cual el usuario malinterpretaría el resultado.
 No rechaces por estilo, formato, redondeo o detalles que no cambian la conclusión.
+Los números se juzgan contra los resultados de las consultas. El perfil muestra solo un \
+resumen y algunas filas de ejemplo: nunca recalcules totales ni busques valores en esas filas \
+como si fueran toda la tabla.
 
 Devolvé solo un objeto JSON:
 {"aprobado": true o false, "problemas": ["..."], "instrucciones": "qué tiene que corregir el \
@@ -127,6 +131,12 @@ def _close(a: float, b: float) -> bool:
     return abs(a - b) <= max(ABS_TOLERANCE, REL_TOLERANCE * abs(b))
 
 
+# Envuelta en un Runnable con nombre para que aparezca como un paso propio en las trazas.
+_verificacion_determinista = RunnableLambda(
+    lambda d: verify_figures(d["cifras"], d["queries"]), name="verificacion_determinista"
+)
+
+
 # ---------------------------------------------------------------------------
 # Revisión completa
 # ---------------------------------------------------------------------------
@@ -139,7 +149,7 @@ def review(
     queries: list[dict],
     llm: BaseChatModel,
 ) -> CriticResult:
-    problems = verify_figures(answer.cifras, queries)
+    problems = _verificacion_determinista.invoke({"cifras": answer.cifras, "queries": queries})
     if problems:
         return CriticResult(
             approved=False, layer="determinista", problems=problems,

@@ -3,7 +3,7 @@
 Subí un CSV o Excel y hacé preguntas en lenguaje natural; recibí un informe con números,
 gráficos y explicación.
 
-> En construcción. Etapa actual: **4 — Gráficos e informe en PDF**.
+> En construcción. Etapa actual: **6 — Trazas con Langfuse**.
 
 ## Instalación y tests
 
@@ -63,3 +63,8 @@ necesitan: usan un LLM simulado.
   `save_report` escribe `informe.md`, los `grafico_N.png` y `informe.pdf` (fpdf2, Python puro).
   El PDF solo incrusta los gráficos propios: el texto viene de un LLM que leyó datos del
   usuario, y una ruta de imagen inyectada podría filtrar archivos del servidor.
+- **Trazas** ([tracing.py](src/analista/tracing.py)): con keys de Langfuse en `.env`, cada
+  corrida queda registrada como un árbol: flujo → nodos → subgrafo del Analyst → llamadas al
+  modelo (prompt, respuesta, tokens, latencia), cada SQL ejecutado (también los que fallan) y
+  la verificación determinista del Critic. Sin keys no se traza y todo funciona igual. Se
+  integra por el `config` de LangChain, así que cambiar de proveedor es cambiar un callback.

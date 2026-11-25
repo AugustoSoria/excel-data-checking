@@ -232,7 +232,7 @@ def _clean_cell(v: object) -> object:
     if not _is_filled(v):
         return None
     if isinstance(v, str):
-        s = v.strip().replace(" ", " ")
+        s = v.strip().replace(chr(0xA0), " ")  # espacio no separable
         return None if s.lower() in NULL_TOKENS else s
     return v
 

@@ -32,7 +32,14 @@ def strip_citations(text: str) -> str:
     return CITATION.sub("", text).strip()
 
 
-_DATE = re.compile(r"\b\d{1,4}[-/‑.]\d{1,2}[-/‑.]\d{1,4}\b")
+# Fechas completas (05/01/2026, 2026-01-05) y año-mes (2026-01, 01/2026): no son cifras.
+# El guion puede ser el común o el no separable (U+2011) que usan algunos modelos.
+_SEP = "[-/." + chr(0x2011) + "]"
+_DATE = re.compile(
+    rf"\b\d{{1,4}}{_SEP}\d{{1,2}}{_SEP}\d{{1,4}}\b"
+    rf"|\b(?:19|20)\d\d{_SEP}\d{{1,2}}\b"
+    rf"|\b\d{{1,2}}{_SEP}(?:19|20)\d\d\b"
+)
 # Miles agrupados de a 3 ("127 466,35", "1.234,5") solo si no sigue otro dígito: así
 # "12.3605" es un número y no "12.360" + "5".
 _NUMBER = re.compile(r"\d{1,3}(?:[ \u202f\u00a0.,]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?")

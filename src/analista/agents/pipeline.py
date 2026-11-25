@@ -159,7 +159,7 @@ def build_pipeline(llm: BaseChatModel, llm_small: BaseChatModel, runner: SQLRunn
     g.add_conditional_edges("verificar", despues_de_verificar, ["analizar", "visualizar"])
     g.add_edge("visualizar", "reportar")
     g.add_edge("reportar", END)
-    return g.compile()
+    return g.compile(name="analista")
 
 
 def run_pipeline(
