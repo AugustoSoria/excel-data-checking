@@ -3,7 +3,7 @@
 Subí un CSV o Excel y hacé preguntas en lenguaje natural; recibí un informe con números,
 gráficos y explicación.
 
-> En construcción. Etapa actual: **6 — Trazas con Langfuse**.
+> En construcción. Etapa actual: **7 — Evaluación**.
 
 ## Instalación y tests
 
@@ -13,6 +13,7 @@ Requiere [uv](https://docs.astral.sh/uv/).
 uv sync
 copy .env.example .env
 uv run pytest
+uv run python -m analista.evaluation
 ```
 
 En `.env` va la API key de Groq (gratis en https://console.groq.com/keys). Los tests no la
@@ -68,3 +69,15 @@ necesitan: usan un LLM simulado.
   modelo (prompt, respuesta, tokens, latencia), cada SQL ejecutado (también los que fallan) y
   la verificación determinista del Critic. Sin keys no se traza y todo funciona igual. Se
   integra por el `config` de LangChain, así que cambiar de proveedor es cambiar un callback.
+- **Evaluación** ([src/analista/evaluation/](src/analista/evaluation/)):
+  - Un generador crea un CSV de ventas "sucio" (latin-1, `;`, coma decimal, `$`, `%`, títulos,
+    fila Total, nota al pie) con patrones y anomalías plantadas a propósito (fila duplicada,
+    cantidad atípica, devolución negativa, filas sin sucursal). Las respuestas correctas las
+    calcula el generador; un test verifica que la ingesta las reproduce exactamente.
+  - Casos numéricos (pasan solo con una cifra verificada), de categoría, de anomalías
+    (recall) y sin respuesta posible. Se miden también trayectorias: errores de SQL,
+    recuperación, máximo de reintentos, rechazos del Critic.
+  - El Critic se evalúa aparte, con respuestas correctas y con errores plantados.
+  - Compara el sistema multi-agente con un solo agente (el Analyst con las mismas
+    herramientas). Las respuestas del LLM se guardan en caché (`.cache/llm.sqlite`): repetir
+    la evaluación no gasta tokens.

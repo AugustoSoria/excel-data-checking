@@ -16,7 +16,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..charts import ChartSpec
 from .analyst import Respuesta, structure_answer
-from .common import sum_tokens, text_of, uncited_numbers
+from .common import normalize_citations, sum_tokens, text_of, uncited_numbers
 from .critic import verify_figures
 
 CONCLUSION_PROMPT = """\
@@ -137,7 +137,7 @@ def _conclusion(question, answered, llm, llm_small, report: ReportResult) -> str
               HumanMessage(f"Pregunta del usuario: {question}\n\n" + "\n\n".join(parts))]
     reply = llm.invoke(prompt)
     report.tokens = sum_tokens([reply])
-    text = text_of(reply).strip()
+    text = normalize_citations(text_of(reply).strip())
     if not text:
         report.conclusion_error = "conclusión vacía"
         return None

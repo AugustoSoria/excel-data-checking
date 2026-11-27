@@ -97,3 +97,12 @@ def test_valores_serializables(runner):
     res = runner.run("SELECT DATE '2024-01-05' AS d, 1.5::DECIMAL(10,2) AS m, NULL AS n, 'x' AS t")
     assert res.rows == [["2024-01-05", 1.5, None, "x"]]
     assert "NULL" in res.to_prompt()
+
+
+def test_resultados_deterministas(write_csv, load):
+    # Caso real: con 2 hilos la misma consulta devolvía a veces otro orden u otros decimales,
+    # y la evaluación no se podía reproducir desde la caché.
+    rows = "\n".join(f"{p};{i * 1.1}" for i in range(2000) for p in ("A", "B", "C", "D", "E"))
+    _, runner = load(write_csv(f"producto;importe\n{rows}\n"))
+    sql = "SELECT producto, sum(importe * 0.97) AS neto FROM datos GROUP BY producto"
+    assert len({runner.run(sql).to_prompt().split("\n", 1)[1] for _ in range(20)}) == 1

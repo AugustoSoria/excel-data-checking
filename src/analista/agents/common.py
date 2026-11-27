@@ -17,6 +17,20 @@ CITATION = re.compile(r"\s*\[\s*(q\d+)(\s*,\s*q\d+)*\s*\]")
 _WARNINGS_HEADING = re.compile(r"^\W*advertencias?\W*:?\W*$|^\W*advertencias?\s*:", re.IGNORECASE | re.MULTILINE)
 
 
+# Variantes de cita que usan los modelos en lugar de "[q1]": "【q1】" (el formato nativo de
+# los modelos de OpenAI), "[**q1**]" o "[y proviene de la consulta **q9**]". Un enlace
+# Markdown "[texto](url)" no es una cita: el corchete de cierre va seguido de "(".
+_CITATION_VARIANT = re.compile(r"[\[\u3010]([^\]\u3011\n]{0,80}?)[\]\u3011](?!\()")
+
+
+def normalize_citations(text: str) -> str:
+    """Convierte las variantes de cita a la forma canónica "[q1]" / "[q1, q2]"."""
+    def fix(m: re.Match) -> str:
+        ids = re.findall(r"\bq\d+\b", m.group(1))
+        return f"[{', '.join(dict.fromkeys(ids))}]" if ids else m.group(0)
+    return _CITATION_VARIANT.sub(fix, text)
+
+
 def text_of(msg: AnyMessage) -> str:
     content = msg.content
     if isinstance(content, list):  # algunos proveedores devuelven bloques

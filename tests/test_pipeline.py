@@ -249,3 +249,10 @@ def test_uncited_numbers_ignora_fechas_y_meses():
     text = "| 2026\u201101 | Librería | 11 728,23 [q4] |\n| 2026-02 | Gas | 3 069 [q4] |\nEn 03/2026 y el 05/01/2026."
     assert u(text) == []
     assert u("Subió en 2026-03 a 12,5 %.") == ["12,5"]
+
+
+def test_normalize_citations_no_toca_enlaces():
+    from analista.agents.common import normalize_citations as n
+    assert n("Ver [informe](https://x.org/q1).") == "Ver [informe](https://x.org/q1)."
+    assert n("60 [y proviene de la consulta **q9**]") == "60 [q9]"
+    assert n("[nota sin cita]") == "[nota sin cita]"

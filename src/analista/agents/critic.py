@@ -43,7 +43,13 @@ distorsionan el resultado, filas contadas dos veces.
 - La respuesta afirma algo que los resultados no respaldan (números distintos, conclusiones \
 exageradas, causas que los datos no demuestran).
 - Omite algo sin lo cual el usuario malinterpretaría el resultado.
+- Usa una columna como sustituto de un dato que no existe en las tablas (por ejemplo, el \
+precio de venta como si fuera el costo): en ese caso la respuesta correcta es que no se puede \
+calcular.
 No rechaces por estilo, formato, redondeo o detalles que no cambian la conclusión.
+Las consultas ya se ejecutaron sin error en DuckDB: no las juzgues por sintaxis, dialecto ni \
+orden de los argumentos de una función (en DuckDB es strftime(fecha, formato)); juzgá si su \
+lógica responde la pregunta.
 Los números se juzgan contra los resultados de las consultas. El perfil muestra solo un \
 resumen y algunas filas de ejemplo: nunca recalcules totales ni busques valores en esas filas \
 como si fueran toda la tabla.

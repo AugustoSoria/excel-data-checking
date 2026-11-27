@@ -66,7 +66,10 @@ class SQLRunner:
         max_rows: int = DEFAULT_MAX_ROWS,
         timeout_s: float = DEFAULT_TIMEOUT_S,
         memory_limit: str = DEFAULT_MEMORY_LIMIT,
-        threads: int = 2,
+        # 1 hilo: resultados deterministas. Con 2, la misma consulta devolvía a veces otro
+        # orden de filas u otros últimos decimales (sumas en paralelo); el modelo recibía otro
+        # texto y la evaluación no se podía reproducir. Con archivos de hasta 100 MB no se nota.
+        threads: int = 1,
     ) -> None:
         self.max_rows = max_rows
         self.timeout_s = timeout_s

@@ -215,3 +215,16 @@ def test_numeros_de_la_pregunta_no_necesitan_cita(env):
     small = ScriptedLLM([extraction([{"valor": 2, "query_id": "q1", "descripcion": "n"}])])
     res = run_analyst("¿Cuántos productos venden más de 15?", profile, llm, runner, small)
     assert res.uncited == [] and len(llm.calls) == 2
+
+
+def test_citas_en_otros_formatos_se_normalizan(env):
+    # Caso real: gpt-oss citó con "【q1】" y "[**q1**]"; se marcaban como números sin cita.
+    res, llm, _ = run(
+        env,
+        [sql("SELECT sum(ventas) AS total FROM ventas"), final("Se vendieron 60\u3010q1\u3011 y el máximo es 30[**q1**].")],
+        [extraction([{"valor": 60, "query_id": "q1", "descripcion": "t"},
+                     {"valor": 30, "query_id": "q1", "descripcion": "m"}])],
+    )
+    assert res.status == "ok" and res.uncited == []
+    assert res.answer.respuesta == "Se vendieron 60 y el máximo es 30."
+    assert len(llm.calls) == 2  # no hizo falta pedirle que cite

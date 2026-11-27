@@ -41,7 +41,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ..sql_tool import SQLRunner
 from .common import (
-    bullets, cited_ids, invoke_json, render_queries, split_warnings, strip_citations, sum_tokens, text_of,
+    bullets, cited_ids, invoke_json, normalize_citations, render_queries, split_warnings, strip_citations,
+    sum_tokens, text_of,
     uncited_numbers,
 )
 
@@ -112,7 +113,9 @@ fechas) y después calcular. Tenés un máximo de {max_queries} consultas.
 - Usá la interpretación más directa de la pregunta (por ejemplo, "total de gastos" es la suma \
 de los importes tal como están). Si hay otra interpretación razonable, mencionala en las \
 advertencias.
-- Si la pregunta no se puede responder con estos datos, decilo.
+- Si la pregunta necesita un dato que no está en las tablas (por ejemplo, costos para \
+calcular un margen), no lo reemplaces por otra columna parecida ni lo supongas: respondé que \
+no se puede calcular con estos datos y qué dato faltaría.
 
 Respuesta final: cuando tengas lo necesario, respondé en texto normal (sin JSON y sin llamar \
 herramientas), en el idioma de la pregunta.
@@ -240,7 +243,7 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
                 errors,
             )))
         elif not tool_calls:
-            text = text_of(ai).strip()
+            text = normalize_citations(text_of(ai).strip())
             ok_ids = {q["query_id"] for q in done_queries if q["ok"]}
             bad = sorted(cited_ids(text) - ok_ids, key=lambda x: int(x[1:]))
             if not text:

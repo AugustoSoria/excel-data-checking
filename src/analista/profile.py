@@ -57,8 +57,10 @@ def profile_table(table: TableInfo, runner: SQLRunner) -> TableProfile:
     cols: list[ColumnProfile] = []
     for c in table.columns:
         col = _q(c.name)
+        # Conteo EXACTO de distintos: con approx_count_distinct el perfil decía 154 clientes
+        # cuando eran 150, y el Critic rechazaba la respuesta correcta por no coincidir.
         nulls, distinct = con.execute(
-            f"SELECT count(*) - count({col}), approx_count_distinct({col}) FROM {t}"
+            f"SELECT count(*) - count({col}), count(DISTINCT {col}) FROM {t}"
         ).fetchone()
         p = ColumnProfile(c.name, c.original, c.kind, c.unit, int(nulls), int(distinct))
         if c.kind in ("integer", "float"):
