@@ -43,7 +43,129 @@ def cited_ids(text: str) -> set[str]:
 
 
 def strip_citations(text: str) -> str:
+    # "**[q3]**" (cita en negrita) se quita entera: si no, quedan unos "****" sueltos.
+    text = re.sub(r"\s*\*\*(" + CITATION.pattern + r")\s*\*\*", "", text)
     return CITATION.sub("", text).strip()
+
+
+# ---------------------------------------------------------------------------
+# Tablas citadas
+# ---------------------------------------------------------------------------
+# Una tabla que copia filas de un resultado se cita una vez, en el encabezado o en la línea
+# anterior o siguiente ("Filas con importe negativo [q3]:", "Fuente: [q3]"), en lugar de citar
+# cada celda. Sus números
+# cuentan como citados y se verifican contra esa consulta (ver `table_figures`).
+
+_SEPARATOR_ROW = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
+_MINUS = "-‑−"
+
+
+def _caption_ids(line: str) -> set[str]:
+    """Citas de la línea anterior o siguiente a una tabla que no acompañan a un número: en
+    "El total fue 60 [q1]." la cita es del 60, no de la tabla."""
+    ids = set()
+    for m in CITATION.finditer(line):
+        before = line[: m.start()].rstrip(" *_`")
+        if not before or not (before[-1].isdigit() or before[-1] == "%"):
+            ids |= set(re.findall(r"q\d+", m.group(0)))
+    return ids
+
+
+def cited_tables(text: str) -> list[tuple[int, int, int, list[str]]]:
+    """(inicio de la tabla, inicio del cuerpo, fin, ids) de cada tabla citada, en posiciones
+    de `text`. El encabezado no tiene datos: sus números ("3·IQR") no se verifican."""
+    lines = text.split("\n")
+    starts, pos = [], 0
+    for ln in lines:
+        starts.append(pos)
+        pos += len(ln) + 1
+    out, i = [], 0
+    while i < len(lines):
+        if not lines[i].lstrip().startswith("|"):
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and lines[j].lstrip().startswith("|"):
+            j += 1
+        prev = next((lines[k] for k in range(i - 1, -1, -1) if lines[k].strip()), "")
+        after = lines[j] if j < len(lines) and not (j + 1 < len(lines) and lines[j + 1].lstrip().startswith("|")) else ""
+        ids = cited_ids(lines[i]) | _caption_ids(prev) | _caption_ids(after)
+        body = i + 1
+        if body < j and _SEPARATOR_ROW.match(lines[body]):
+            body += 1
+        if ids and body < j:
+            out.append((starts[i], starts[body], starts[j - 1] + len(lines[j - 1]),
+                        sorted(ids, key=lambda x: int(x[1:]))))
+        i = j
+    return out
+
+
+def table_figures(text: str) -> list[tuple[str, list[float], list[str]]]:
+    """Números del cuerpo de las tablas citadas que no tienen cita propia:
+    (texto, interpretaciones posibles como número, ids de la tabla). Las fechas no cuentan."""
+    clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _DATE.sub(lambda m: " " * len(m.group(0)), text))
+    out = []
+    for _, start, end, ids in cited_tables(text):
+        for m in _NUMBER.finditer(clean, start, end):
+            tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
+            if _MASK in tail:
+                continue  # tiene su propia cita: la verifica la extracción de cifras
+            before = clean[max(start, m.start() - 3):m.start()].rstrip(" *_`")
+            sign = -1 if before and before[-1] in _MINUS else 1
+            out.append((m.group(0).strip(), [sign * v for v in parse_number_variants(m.group(0))], ids))
+    return out
+
+
+def cite_tables(text: str, queries: list[dict], in_cells) -> str:
+    """Cita las tablas sin cita cuyos números figuran todos en el resultado de una misma
+    consulta (agrega "[qN]" al encabezado). Es la misma comprobación que la verificación: una
+    tabla copiada de un resultado queda citada sin depender de que el modelo use el formato, y
+    una con algún número que no está en ninguna consulta sigue sin cita.
+
+    `in_cells(valor, celdas) -> bool` compara con la tolerancia de la verificación."""
+    lines = text.split("\n")
+    cited = {start for start, *_ in cited_tables(text)}
+    cells = [(q["query_id"], [v for row in q["rows"] for v in row]) for q in queries if q["ok"]]
+    pos, starts = 0, []
+    for ln in lines:
+        starts.append(pos)
+        pos += len(ln) + 1
+    i = 0
+    while i < len(lines):
+        if not lines[i].lstrip().startswith("|") or starts[i] in cited:
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and lines[j].lstrip().startswith("|"):
+            j += 1
+        # Una cita provisoria en la línea anterior permite leer el cuerpo con `table_figures`.
+        figures = table_figures("[q0]\n" + "\n".join(lines[i:j]))
+        if figures:
+            for qid, values in reversed(cells):  # la consulta más reciente primero
+                if all(any(in_cells(v, values) for v in variants) for _, variants, _ in figures):
+                    # Dentro de la última celda del encabezado, para no romper la tabla.
+                    head = lines[i].rstrip()
+                    lines[i] = head[:-1].rstrip() + f" [{qid}] |" if head.endswith("|") else head + f" [{qid}]"
+                    break
+        i = j
+    return "\n".join(lines)
+
+
+def parse_number_variants(raw: str) -> list[float]:
+    """Interpretaciones de un número escrito en formato argentino o internacional. "1.234" es
+    ambiguo (mil doscientos o uno coma dos): devuelve las dos."""
+    s = re.sub(r"[   ]", "", raw.strip())
+    if "." in s and "," in s:
+        dec = "." if s.rfind(".") > s.rfind(",") else ","
+        return [float(s.replace("," if dec == "." else ".", "").replace(dec, "."))]
+    for sep in ".,":
+        if sep in s:
+            grouped = re.fullmatch(rf"\d{{1,3}}(\{sep}\d{{3}})+", s)
+            if s.count(sep) > 1:
+                return [float(s.replace(sep, ""))]
+            as_decimal = float(s.replace(sep, "."))
+            return [float(s.replace(sep, "")), as_decimal] if grouped else [as_decimal]
+    return [float(s)]
 
 
 # Fechas completas (05/01/2026, 2026-01-05) y año-mes (2026-01, 01/2026): no son cifras.
@@ -55,8 +177,9 @@ _DATE = re.compile(
     rf"|\b\d{{1,2}}{_SEP}(?:19|20)\d\d\b"
 )
 # Miles agrupados de a 3 ("127 466,35", "1.234,5") solo si no sigue otro dígito: así
-# "12.3605" es un número y no "12.360" + "5".
-_NUMBER = re.compile(r"\d{1,3}(?:[ \u202f\u00a0.,]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
+# "12.3605" es un número y no "12.360" + "5". Un dígito pegado a letras ("Q1", "IVA21") no es
+# una cifra.
+_NUMBER = re.compile(r"(?<![A-Za-z_\d])(?:\d{1,3}(?:[ \u202f\u00a0.,]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?)")
 _YEAR = re.compile(r"(19|20)\d\d")
 _MASK = "\x00"
 
@@ -65,7 +188,8 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     """Números del texto que no tienen una cita [qN] y no aparecen citados en otro lugar.
 
     Un número cuenta como citado si después de él, antes del siguiente número, salto de línea
-    o separador de tabla, hay una marca [qN]. Quedan exentos los años, las fechas, los números
+    o separador de tabla, hay una marca [qN], o si está en una tabla citada (ver
+    `cited_tables`). Quedan exentos los años, las fechas, los números
     que aparecen en `exempt` (p. ej. la pregunta: "importe mayor a 40.000") y los que el texto
     ya citó en otro lugar (repetir una cifra citada está bien). Se comparan por sus dígitos,
     así "127 466,35" y "127.466,35" cuentan como el mismo número.
@@ -74,11 +198,12 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     # como un número; la máscara marca dónde había una cita.
     clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _DATE.sub(lambda m: " " * len(m.group(0)), text))
     matches = list(_NUMBER.finditer(clean))
+    tables = [(a, b) for a, _, b, _ in cited_tables(text)]
     cited, uncited = set(), []
     for i, m in enumerate(matches):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(clean)
         tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
-        if _MASK in tail:
+        if _MASK in tail or any(a <= m.start() < b for a, b in tables):
             cited.add(_digits(m.group(0)))
         else:
             uncited.append(m.group(0))
@@ -109,12 +234,16 @@ def bullets(text: str) -> list[str]:
     return [strip_citations(i) for i in items if i]
 
 
-def render_queries(queries: list[dict], max_rows: int | None = None, with_sql: bool = False) -> str:
+def render_queries(
+    queries: list[dict], max_rows: int | None = None, with_sql: bool = False, with_purpose: bool = False,
+) -> str:
     parts = []
     for q in queries:
         head = f"[{q['query_id']}]"
         if with_sql:
             head += f" propósito: {q.get('proposito', '')}\nSQL: {q['sql']}\nResultado:"
+        elif with_purpose:
+            head += f" {q.get('proposito', '')}:"
         rows = q["rows"] if max_rows is None else q["rows"][:max_rows]
         lines = [head, " | ".join(q["columns"])]
         lines += [" | ".join(fmt_value(v) for v in r) for r in rows]

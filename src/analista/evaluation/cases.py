@@ -83,15 +83,12 @@ def grade(case: Case, text: str, values: list[object]) -> Grade:
         return Grade(ok, float(ok), f"esperado {case.esperado!r}; primera opción mencionada: {first!r}")
 
     if case.tipo == "anomalias":
-        # Números de la respuesta (cifras y texto), comparados por valor: "113.643,60" = 113643.6.
-        numbers = [v for v in (_to_float(x) for x in values) if v is not None] + _numbers_in(text)
+        # Una anomalía cuenta si alguna oración no negada la describe (`_mentions`) o da su
+        # valor señalándolo como raro (`_flags_value`). El valor solo no alcanza: "el importe
+        # máximo es 855.386,6" informa un rango, no detecta nada.
         sentences = [s for s in _sentences(text) if not _NEGATED.search(_norm(s))]
-        found = []
-        for a in case.anomalias:
-            by_value = any(abs(abs(n) - abs(v)) <= 0.01 for v in a.valores for n in numbers)
-            by_sentence = any(_mentions(s, a) for s in sentences)
-            if by_value or by_sentence:
-                found.append(a.id)
+        found = [a.id for a in case.anomalias
+                 if any(_mentions(s, a) or _flags_value(s, a) for s in sentences)]
         score = len(found) / len(case.anomalias)
         return Grade(score >= ANOMALY_PASS, score,
                      f"encontradas {found} de {[a.id for a in case.anomalias]}")
@@ -104,19 +101,58 @@ def grade(case: Case, text: str, values: list[object]) -> Grade:
     raise ValueError(f"tipo de caso desconocido: {case.tipo}")
 
 
-_NEGATED = re.compile(r"\bno (hay|se (encontr|detect|observ|registr)|existen?|presenta|aparece)|\bningun")
+_NEGATED = re.compile(r"\bno (hay|se (encontr|detect|observ|registr)|existen?|presenta|aparece)|\bningun"
+                      r"|dentro de (los|lo) (limites|rangos?|esperado)")
 
 
 def _sentences(text: str) -> list[str]:
-    """Oraciones, renglones y celdas de tabla: cada una se evalúa por separado."""
-    return [s.strip() for s in re.split(r"(?<=[.!?])\s+|\n|\|", text) if s.strip()]
+    """Unidades que se evalúan por separado:
+    - en el texto, oraciones y cláusulas separadas por ";" (caso real: en "Todos los nulos
+      están en sucursal; no hay nulos en otra columna" la negación es de la segunda cláusula);
+    - en una tabla, cada fila junto con su encabezado y la línea anterior a la tabla: la fila
+      "| 2025-05-01 | ... | 20 | ... |" solo dice qué es el 20 y por qué está ahí con el
+      encabezado ("cantidad", "columnas fuera de rango") o el título de la tabla."""
+    units: list[str] = []
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        if not lines[i].lstrip().startswith("|"):
+            units += re.split(r"(?<=[.!?])\s+|;", lines[i])
+            i += 1
+            continue
+        j = i
+        while j < len(lines) and lines[j].lstrip().startswith("|"):
+            j += 1
+        caption = next((ln for ln in reversed(lines[:i]) if ln.strip()), "")
+        header, body = lines[i], [ln for ln in lines[i + 1:j] if not re.fullmatch(r"[\s|:-]*", ln)]
+        # Las celdas se separan con " ; ": con espacios, "01   20   855386.6" se leería como un
+        # solo número (el espacio también separa miles: "113 643,6").
+        units += [f"{caption} ; {header} ; {row}".replace("|", " ; ") for row in body]
+        i = j
+    return [u.strip() for u in units if u.strip()]
 
 
 def _mentions(sentence: str, a) -> bool:
     norm = _norm(sentence)
     if not all(any(_norm(t) in norm for t in group) for group in a.requisitos):
         return False
-    return a.numero is None or any(abs(n - a.numero) < 1e-9 for n in _numbers_in(sentence))
+    if a.numero is None:
+        return True
+    # Una anomalía que se reconoce por un número (cantidad 20) tiene que señalarse como rara:
+    # "Cantidad mínima: -2 (máxima 20)" solo informa el rango.
+    return bool(_FLAGGED.search(norm)) and any(abs(n - a.numero) < 1e-9 for n in _numbers_in(sentence))
+
+
+_FLAGGED = re.compile(r"atipic|anomal|\braro|extrem|inusual|outlier|sospech|muy (alt|baj|grande)"
+                     r"|por encima|fuera de|se aleja|supera|exced|sobrepasa|limite (superior|inferior)|error|revisar")
+
+
+def _flags_value(sentence: str, a) -> bool:
+    """La oración da el valor de la anomalía (comparado como número: "113.643,60" = 113643.6)
+    y lo señala como raro."""
+    if not a.valores or not _FLAGGED.search(_norm(sentence)):
+        return False
+    return any(abs(abs(n) - abs(v)) <= 0.01 for v in a.valores for n in _numbers_in(sentence))
 
 
 def _norm(text: str) -> str:

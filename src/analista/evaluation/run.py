@@ -109,7 +109,7 @@ def _run_case(system: str, case: Case, ds: SyntheticDataset, db_dir: Path, llm, 
     g = grade(case, text, values)
     traj = _trajectory(runs)
     record = RunRecord(
-        system, case.id, case.tipo, g.correcto, g.puntaje, g.detalle, text[:3000],
+        system, case.id, case.tipo, g.correcto, g.puntaje, g.detalle, text,  # completa: así se puede volver a corregir
         segundos=round(seconds, 1), llamadas_llm=counter.calls,
         tokens_grande=tokens[0], tokens_chico=tokens[1], rechazos_critic=critic_rejections,
         numeros_sin_cita=uncited, traza=tracing.trace_url(), **traj,

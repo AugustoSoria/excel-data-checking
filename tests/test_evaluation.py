@@ -214,3 +214,33 @@ def test_anomalias_reconoce_hallazgos_concretos(ds):
     g = grade(c, text, [])
     assert set(g.detalle.split(" de ")[0].split("[")[1].rstrip("] ").replace("'", "").split(", ")) == {
         "outlier", "sin_sucursal", "duplicado"}
+
+
+def test_anomalias_el_valor_solo_no_alcanza(ds):
+    # Caso real: informar el máximo de la columna (que es el importe del outlier) sin
+    # señalarlo como raro no es haberlo detectado.
+    c = case(ds, "anomalias")
+    v = next(a for a in ds.anomalias if a.id == "outlier").valores[0]
+    shown = f"{v:,.1f}".replace(",", " ").replace(".", ",")
+    assert grade(c, f"El valor mínimo es 10, mientras que el valor máximo es `{shown}`.", [v]).puntaje == 0
+    assert grade(c, f"Hay un importe atípico de {shown}.", []).puntaje == 0.25
+    # Casos reales: la negación de otra cláusula y el límite de Tukey superado.
+    g = grade(c, "Todos los valores nulos están en la columna sucursal; no hay nulos en otra columna.\n"
+                 "- **Cantidad**: límite superior = 9 (q3 + 3·IQR) → 20 > 9", [])
+    assert set(g.detalle.split(" de ")[0].split("[")[1].rstrip("] ").replace("'", "").split(", ")) == {
+        "sin_sucursal", "outlier"}
+    # Caso real: una celda con el rango de la columna, en una respuesta que lo da por normal.
+    assert grade(c, "| Rango | - Cantidad mínima: `-2` [q3] (máxima 20) <br> - Descuento máximo 10 % |", []).puntaje == 0
+
+
+def test_anomalias_fila_de_tabla_con_su_encabezado(ds):
+    # Caso real: el outlier aparece en la tabla de Tukey; qué es el 20 y por qué es raro lo
+    # dicen el encabezado y el título, no la fila.
+    c = case(ds, "anomalias")
+    text = ("Filas que están fuera de los límites de Tukey (3·IQR):\n\n"
+            "| fecha | cantidad | importe | columnas fuera de rango |\n|---|---|---|---|\n"
+            "| 2025-05-01 | 20 | 855386.6 | cantidad, importe |")
+    assert grade(c, text, []).puntaje == 0.25
+    # La misma fila en una tabla que no la señala (filas de ejemplo) no cuenta.
+    plain = "Filas de ejemplo:\n\n| fecha | cantidad |\n|---|---|\n| 2025-05-01 | 20 |"
+    assert grade(c, plain, []).puntaje == 0

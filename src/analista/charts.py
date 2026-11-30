@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 MAX_BAR_CATEGORIES = 20
 MIN_LINE_POINTS = 3
+_GROUP_BY = re.compile(r"\bgroup\s+by\b", re.IGNORECASE)
 MAX_CANDIDATES_PER_QUERY = 3
 
 # Tokens de la guía de visualización (modo claro).
@@ -71,6 +72,12 @@ def candidates(query: dict) -> list[ChartSpec]:
     rows, cols = query["rows"], query["columns"]
     if not query.get("ok") or query.get("truncated") or len(rows) < 2 or len(cols) < 2:
         return []  # un solo valor no se grafica; un resultado truncado estaría incompleto
+    if query.get("graficable") is False:
+        return []  # p. ej. la revisión estándar: listados de filas y estadísticos (Q1, IQR) de
+                   # columnas con unidades distintas, que en un gráfico no se pueden comparar
+    if not _GROUP_BY.search(query.get("sql") or ""):
+        return []  # un listado de filas sueltas no es un resumen: con 3 filas de fechas
+                   # distintas, la regla de abajo armaba un gráfico de línea sin sentido
     kinds = [column_kind([r[i] for r in rows]) for i in range(len(cols))]
     numeric = [i for i, k in enumerate(kinds) if k == "numeric"]
     out: list[ChartSpec] = []

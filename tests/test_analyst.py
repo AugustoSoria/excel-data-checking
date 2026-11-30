@@ -228,3 +228,34 @@ def test_citas_en_otros_formatos_se_normalizan(env):
     assert res.status == "ok" and res.uncited == []
     assert res.answer.respuesta == "Se vendieron 60 y el máximo es 30."
     assert len(llm.calls) == 2  # no hizo falta pedirle que cite
+
+
+def test_tablas_citadas():
+    from analista.agents.common import parse_number_variants, strip_citations, table_figures, uncited_numbers
+    text = ("El total fue 60 [q1].\n| a | b |\n|---|---|\n| x | 7 |\n\n"
+            "Filas negativas [q3]:\n| fecha | importe |\n|---|---|\n| 2025-04-05 | **\u2011113 643,6** |")
+    # La primera tabla no está citada (la cita de la línea anterior es del 60); la segunda sí.
+    assert uncited_numbers(text) == ["7"]
+    assert table_figures(text) == [("113 643,6", [-113643.6], ["q3"])]
+    assert parse_number_variants("1.234") == [1234.0, 1.234]
+    assert parse_number_variants("855 386.60") == [855386.6]
+    assert parse_number_variants("1.234.567,8") == [1234567.8]
+    assert strip_citations("Límites **[q5]**: ver **tabla**") == "Límites: ver **tabla**"
+    # Caso real: la cita va en la línea pegada debajo de la tabla.
+    below = "| columna | Q1 |\n|---|---|\n| cantidad | 1 |\n*Estos valores provienen de la consulta* [q8]."
+    assert uncited_numbers(below) == [] and table_figures(below) == [("1", [1.0], ["q8"])]
+
+
+def test_tabla_sin_cita_se_atribuye_a_la_consulta_que_la_contiene():
+    from analista.agents.common import cite_tables, strip_citations, uncited_numbers
+    from analista.agents.critic import value_in
+    queries = [{"query_id": "q1", "ok": True, "rows": [[100]]},
+               {"query_id": "q2", "ok": True, "rows": [["2025-05-02", 4, 234105.84, "00159"]]}]
+    text = ("Detalle del grupo repetido:\n\n| fecha | cantidad | importe | cliente |\n|---|---|---|---|\n"
+            "| 2025-05-02 | 4 | 234105.84 | 00159 |")
+    cited = cite_tables(text, queries, value_in)
+    assert "| cliente [q2] |" in cited and uncited_numbers(cited) == []
+    assert strip_citations(cited).endswith("| 2025-05-02 | 4 | 234105.84 | 00159 |")
+    # Si algún número no está en ninguna consulta, la tabla queda sin cita.
+    wrong = text.replace("234105.84", "243105.84")
+    assert cite_tables(wrong, queries, value_in) == wrong

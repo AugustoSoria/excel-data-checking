@@ -22,10 +22,11 @@ from dataclasses import dataclass, field
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
 
 from ..charts import ChartSpec
-from ..ingest import IngestResult
+from ..ingest import IngestResult, TableInfo
 from ..profile import profile_tables, render_profiles
 from ..sql_tool import SQLRunner
 from .analyst import run_analyst
@@ -44,6 +45,7 @@ class PipelineState(TypedDict, total=False):
     data_warnings: list[str]
     plan: list[str]
     plan_fallback: bool
+    preloaded: list[list[dict]]  # consultas ya armadas por subpregunta (revisión estándar)
     index: int                 # subpregunta en curso
     revision: int              # 0 = primer intento de la subpregunta en curso
     feedback: str | None       # devolución del Critic para el próximo intento
@@ -78,19 +80,44 @@ class PipelineResult:
         return out
 
 
-def build_pipeline(llm: BaseChatModel, llm_small: BaseChatModel, runner: SQLRunner):
+def _run_preloaded(runner: SQLRunner, specs: list[dict]) -> list[dict]:
+    """Ejecuta las consultas ya armadas de la revisión estándar."""
+    out = []
+    for spec in specs:
+        res = runner.run(spec["sql"])
+        out.append({
+            "query_id": res.query_id, "proposito": spec["proposito"], "sql": res.sql, "ok": res.ok,
+            "error": res.error, "columns": res.columns, "rows": res.rows, "truncated": res.truncated,
+            "elapsed_s": round(res.elapsed_s, 4),
+            # Armada por el sistema (correcta por construcción; el Critic no la revisa con LLM).
+            "preparada": True,
+            # Son listados de filas y estadísticos de columnas distintas: no se grafican.
+            "graficable": False,
+        })
+    return out
+
+
+def build_pipeline(
+    llm: BaseChatModel, llm_small: BaseChatModel, runner: SQLRunner, tables: list[TableInfo] | None = None,
+):
+    # Un paso propio en las trazas, como cada SQL del Analyst.
+    revision_estandar = RunnableLambda(lambda specs: _run_preloaded(runner, specs), name="revision_estandar")
+
     def planificar(state: PipelineState) -> dict:
-        plan = make_plan(state["question"], state["profile_text"], llm_small)
+        plan = make_plan(state["question"], state["profile_text"], llm_small, tables)
         return {
-            "plan": plan.subquestions, "plan_fallback": plan.fallback, "index": 0, "revision": 0,
+            "plan": plan.subquestions, "plan_fallback": plan.fallback, "preloaded": plan.preloaded,
+            "index": 0, "revision": 0,
             "feedback": None, "usage": [_usage("planner", "chico", plan.tokens)],
         }
 
     def analizar(state: PipelineState) -> dict:
         subq = state["plan"][state["index"]]
+        specs = (state.get("preloaded") or [])[state["index"]:state["index"] + 1]
         res = run_analyst(
             subq, state["profile_text"], llm, runner, llm_small,
             context=_context(state, subq),
+            preloaded=revision_estandar.invoke(specs[0]) if specs else None,
         )
         current = {
             "question": subq, "status": res.status, "answer": res.answer, "error": res.error,
@@ -171,7 +198,7 @@ def run_pipeline(
     config: dict | None = None,
 ) -> PipelineResult:
     profiles = profile_tables(ingest, runner)
-    graph = build_pipeline(llm, llm_small, runner)
+    graph = build_pipeline(llm, llm_small, runner, ingest.tables)
     state = graph.invoke(
         {
             "question": question,

@@ -41,9 +41,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ..sql_tool import SQLRunner
 from .common import (
-    bullets, cited_ids, invoke_json, normalize_citations, render_queries, split_warnings, strip_citations,
-    sum_tokens, text_of,
-    uncited_numbers,
+    bullets, cite_tables, cited_ids, invoke_json, normalize_citations, render_queries, split_warnings, strip_citations,
+    sum_tokens, table_figures, text_of, uncited_numbers,
 )
 
 MAX_SQL_RETRIES = 3
@@ -120,8 +119,12 @@ no se puede calcular con estos datos y qué dato faltaría.
 Respuesta final: cuando tengas lo necesario, respondé en texto normal (sin JSON y sin llamar \
 herramientas), en el idioma de la pregunta.
 - Después de cada número, poné entre corchetes el id de la consulta de donde sale. Ejemplo: \
-"El total fue 127.466,35 [q1]". Vale para todos los números, también los de tablas, \
-porcentajes y advertencias. Si un número no sale de ninguna consulta, hacé la consulta.
+"El total fue 127.466,35 [q1]". Vale para todos los números, también los de porcentajes y \
+advertencias. Si un número no sale de ninguna consulta, hacé la consulta.
+- En una tabla que copia filas de un resultado, alcanza con citar la consulta una vez en la \
+línea anterior a la tabla (por ejemplo "Filas con importe negativo [q3]:"); sus números se \
+verifican contra esa consulta. Copiá los valores tal como están en el resultado, sin agregar \
+columnas que no estén en él (como un número de fila).
 - Si hay algo que cambia cómo hay que leer el resultado (valores nulos o excluidos que lo \
 afectan, supuestos, otra interpretación posible), agregalo al final en una sección \
 "Advertencias:". No incluyas confirmaciones de que algo está bien (como "no hay nulos").
@@ -194,6 +197,8 @@ class AnalystResult:
 
 def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseChatModel | None = None):
     """`runner` queda fuera del estado (no es serializable): el estado solo tiene datos."""
+    from .critic import value_in  # el Critic importa este módulo
+
     system = SystemMessage(SYSTEM_PROMPT.format(max_queries=MAX_QUERIES, max_rows=LLM_MAX_ROWS))
     llm_with_sql = llm.bind_tools([TOOL_SQL], tool_choice="auto")
     llm_json = (llm_small or llm).bind(response_format={"type": "json_object"})
@@ -243,7 +248,7 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
                 errors,
             )))
         elif not tool_calls:
-            text = normalize_citations(text_of(ai).strip())
+            text = cite_tables(normalize_citations(text_of(ai).strip()), done_queries, value_in)
             ok_ids = {q["query_id"] for q in done_queries if q["ok"]}
             bad = sorted(cited_ids(text) - ok_ids, key=lambda x: int(x[1:]))
             if not text:
@@ -264,7 +269,9 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
                     out.append(HumanMessage(
                         f"Estos números de tu respuesta no tienen cita: {', '.join(pending)}. Todo número "
                         "tiene que salir de una consulta: citala con [qN] o, si lo calculaste vos (por "
-                        "ejemplo un porcentaje), hacé la consulta que lo calcule. Después respondé de nuevo."
+                        "ejemplo un porcentaje), hacé la consulta que lo calcule. Si son celdas de una tabla "
+                        "copiada de un resultado, alcanza con citar esa consulta en la línea anterior a la "
+                        "tabla. Después respondé de nuevo."
                     ))
                     extra["uncited_feedback"] = asked + 1
                 else:
@@ -354,7 +361,25 @@ def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuest
     if ext is None:
         # Falla suave: la respuesta en texto es válida; se informa que no hay cifras verificables.
         return fallback, error, sum_tokens(replies)
-    return Respuesta(respuesta=clean, cifras=ext.cifras, advertencias=ext.advertencias), None, sum_tokens(replies)
+    cifras = ext.cifras + table_cifras(text, used)
+    return Respuesta(respuesta=clean, cifras=cifras, advertencias=ext.advertencias), None, sum_tokens(replies)
+
+
+def table_cifras(text: str, queries: list[dict]) -> list[Cifra]:
+    """Las celdas numéricas de las tablas citadas, como cifras a verificar (sin LLM).
+
+    De cada número se toma la interpretación que figura en alguna de las consultas citadas
+    ("1.234" puede ser 1234 o 1,234). Si no figura en ninguna, queda la primera: la
+    verificación determinista del Critic la va a rechazar, que es lo que corresponde."""
+    from .critic import value_in  # el Critic importa este módulo
+
+    by_id = {q["query_id"]: [v for row in q["rows"] for v in row] for q in queries if q["ok"]}
+    out = []
+    for raw, variants, ids in table_figures(text):
+        match = next(((v, qid) for qid in ids for v in variants if value_in(v, by_id.get(qid, []))), None)
+        valor, qid = match or (variants[0], ids[0])
+        out.append(Cifra(valor=valor, query_id=qid, descripcion=f"celda de tabla: {raw}"))
+    return out
 
 
 def run_analyst(
@@ -365,16 +390,26 @@ def run_analyst(
     llm_small: BaseChatModel | None = None,
     context: str | None = None,
     config: dict | None = None,
+    preloaded: list[dict] | None = None,
 ) -> AnalystResult:
     """`context`: información adicional (pregunta original, respuestas previas, devolución del
-    Critic). `config`: configuración de LangGraph (p. ej. callbacks de trazas)."""
+    Critic). `config`: configuración de LangGraph (p. ej. callbacks de trazas). `preloaded`:
+    consultas ya ejecutadas para esta pregunta (la revisión estándar); el Analyst las cita como
+    si fueran suyas y puede hacer otras."""
     graph = build_analyst_graph(llm, runner, llm_small)
     extra = f"\n\n{context}" if context else ""
+    given = ""
+    if preloaded:
+        given = (
+            "\n\nEstas consultas ya se ejecutaron para esta pregunta; respondé con sus resultados y "
+            "citalas como cualquier otra (hacé otra consulta solo si falta algo):\n\n"
+            + render_queries(preloaded, max_rows=LLM_MAX_ROWS, with_purpose=True)
+        )
     state = graph.invoke(
         {
             "question": question,
-            "messages": [HumanMessage(f"{profile_text}\n\nPregunta del usuario: {question}{extra}")],
-            "queries": [],
+            "messages": [HumanMessage(f"{profile_text}\n\nPregunta del usuario: {question}{extra}{given}")],
+            "queries": list(preloaded or []),
             "consecutive_errors": 0,
             "llm_calls": 0,
             "format_failures": 0,

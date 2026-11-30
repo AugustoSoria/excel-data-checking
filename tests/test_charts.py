@@ -18,7 +18,7 @@ from fakes import ScriptedLLM, as_json, cifra, extraction, final, sql
 
 def q(qid, columns, rows, **kw):
     return {"query_id": qid, "ok": True, "columns": columns, "rows": rows, "truncated": False,
-            "proposito": "propósito", "sql": "SELECT ...", **kw}
+            "proposito": "propósito", "sql": "SELECT x, sum(y) FROM t GROUP BY x", **kw}
 
 
 RUBROS = q("q1", ["rubro", "total"], [["Servicios", 64110.85], ["Limpieza", 17250.0], ["Viáticos", -1500.0]])
@@ -50,6 +50,10 @@ def test_candidatos_segun_la_forma_del_resultado():
     q("q1", ["rubro", "total"], [[f"c{i}", i] for i in range(30)]),  # demasiadas barras
     q("q1", ["rubro", "total"], [["A", 1], ["B", 2]], truncated=True),  # resultado incompleto
     q("q1", ["rubro", "total"], [["A", 1], ["B", 2]], ok=False),
+    # Listado de filas sueltas (caso real: fechas distintas por casualidad, sin agregar).
+    q("q1", ["fecha", "cantidad"], [["2025-01-31", 1], ["2025-02-10", 1], ["2025-09-17", 1]],
+      sql="SELECT * FROM ventas WHERE sucursal IS NULL"),
+    q("q1", ["rubro", "total"], [["A", 1], ["B", 2]], graficable=False),  # revisión estándar
 ])
 def test_sin_candidatos(query):
     assert candidates(query) == []

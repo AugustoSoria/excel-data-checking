@@ -256,3 +256,59 @@ def test_normalize_citations_no_toca_enlaces():
     assert n("Ver [informe](https://x.org/q1).") == "Ver [informe](https://x.org/q1)."
     assert n("60 [y proviene de la consulta **q9**]") == "60 [q9]"
     assert n("[nota sin cita]") == "[nota sin cita]"
+
+
+
+def test_pregunta_exploratoria_usa_la_revision_estandar(data):
+    # La revisión estándar ya trae sus consultas: el Analyst no escribe SQL, solo explica.
+    limites = "Límites de Tukey [q5]:\n| columna | Q1 | Q3 |\n|---|---|---|\n| ventas | 15 | 25 |"
+    res, llm, _ = run(
+        data,
+        big=[
+            # Sin revisión con LLM: solo citan consultas preparadas.
+            final("No hay filas repetidas [q1]."), as_json(APROBADO),  # sin cifras: sí se revisa
+            final("Hay 0 [q2] valores nulos."),
+            final("No hay valores negativos [q4]."), as_json(APROBADO),
+            final(limites),
+            final("Hay 0 [q2] nulos."),  # conclusión
+        ],
+        small=[as_json({"exploratoria": True, "subpreguntas": ["¿Algo improvisado?"]}),
+               extraction([]), extraction([cifra(0, "q2")]), extraction([]), extraction([]),
+               extraction([cifra(0, "q2")])],
+        question="¿Hay algo raro?",
+    )
+    assert "¿Algo improvisado?" not in res.plan and len(res.plan) == 4
+    assert "duplicadas" in res.plan[0] and "nulos" in res.plan[1] and "Tukey" in res.plan[3]
+    assert "ventas y descuento" in res.plan[2]  # solo columnas numéricas; producto no
+    # Las consultas venían ejecutadas y no se grafican.
+    assert all(q.get("graficable") is False for a in res.attempts for q in a["queries"])
+    assert "ya se ejecutaron" in llm.calls[0]["messages"][1].content
+    # Las celdas de la tabla citada se verificaron contra q5.
+    tukey = res.results[3]
+    assert {(c.valor, c.query_id) for c in tukey["answer"].cifras} == {(15.0, "q5"), (25.0, "q5")}
+    assert tukey["critic"].approved and tukey["critic"].layer == "determinista" and res.charts == []
+    assert "SELECT" not in llm.calls[0]["messages"][1].content.split("ya se ejecutaron")[1]
+
+
+def test_celda_de_tabla_mal_copiada_la_rechaza_la_verificacion(data):
+    mal = "Límites [q1]:\n| columna | Q1 |\n|---|---|\n| ventas | 16 |"
+    bien = "Límites [q2]:\n| columna | Q1 |\n|---|---|\n| ventas | 15 |"
+    sql_q1 = "SELECT quantile_cont(ventas, 0.25) AS q1 FROM ventas"
+    res, _, _ = run(
+        data,
+        big=[sql(sql_q1), final(mal), as_json(APROBADO), sql(sql_q1), final(bien), as_json(APROBADO)][:2]
+        + [sql(sql_q1), final(bien), as_json(APROBADO)],
+        small=[plan("¿Cuartiles?"), extraction([]), extraction([])],
+        question="¿Cuartiles?",
+    )
+    first, second = res.attempts
+    assert first["critic"].layer == "determinista" and "16" in first["critic"].problems[0]
+    assert second["critic"].approved
+
+
+def test_revision_estandar_sin_columnas_numericas():
+    from analista.agents.review import standard_review
+    from analista.ingest import ColumnInfo, TableInfo
+    t = TableInfo("clientes", "c.csv", [ColumnInfo("nombre", "Nombre", "text")], 3)
+    checks = standard_review([t])
+    assert [len(c["consultas"]) for c in checks] == [1, 2]  # duplicados; nulos (conteo y filas)

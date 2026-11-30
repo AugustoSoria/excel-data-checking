@@ -10,6 +10,10 @@ Dos capas, de la más barata a la más cara:
    bien las columnas (porcentajes, signos, nulos, unidades)? ¿la conclusión está respaldada?
    Es lo que habría atrapado `importe - descuento` con descuento en %.
 
+Si la respuesta solo cita consultas preparadas por el sistema (la revisión estándar), la
+revisión con LLM se saltea: esas consultas son correctas por construcción y la verificación
+determinista ya comprobó que las cifras salen de ellas.
+
 Si la revisión con LLM no devuelve un JSON válido, la respuesta se acepta marcada como "no
 revisada": un revisor que falla no debe impedir responder, pero el informe lo dice.
 """
@@ -163,6 +167,9 @@ def review(
         )
 
     cited = {c.query_id for c in answer.cifras}
+    by_id = {q["query_id"]: q for q in queries}
+    if cited and all(by_id.get(qid, {}).get("preparada") for qid in cited):
+        return CriticResult(approved=True, layer="determinista")
     shown = [q for q in queries if q["ok"] and (q["query_id"] in cited or not cited)]
     context = f"Pregunta: {question}"
     if original_question.strip() != question.strip():
