@@ -3,7 +3,7 @@
 Subí un CSV o Excel y hacé preguntas en lenguaje natural; recibí un informe con números,
 gráficos y explicación.
 
-> En construcción. Etapa actual: **7 — Evaluación**.
+> En construcción. Etapa actual: **8 — Recuperación ante fallas**.
 
 ## Instalación y tests
 
@@ -49,7 +49,8 @@ sistema multi-agente con un solo agente (el Analyst con las mismas herramientas)
   "también aparecen valores nulos en otras columnas", cuando solo `sucursal` tiene nulos.
 
 El detalle por caso y las trayectorias quedan en `evals/resultados/` al correr la
-evaluación.
+evaluación. La evaluación corre sin modelos de respaldo, para comparar siempre los mismos
+modelos.
 
 ## Diseño
 
@@ -108,6 +109,22 @@ evaluación.
   modelo (prompt, respuesta, tokens, latencia), cada SQL ejecutado (también los que fallan) y
   la verificación determinista del Critic. Sin keys no se traza y todo funciona igual. Se
   integra por el `config` de LangChain, así que cambiar de proveedor es cambiar un callback.
+- **Recuperación ante fallas**:
+  - *Modelos de respaldo* ([llm.py](src/analista/llm.py)): ante el límite por minuto de Groq
+    se espera lo que Groq indica y se reintenta. Ante el límite por día, un modelo
+    inexistente, un error del servidor o la red caída, se pasa enseguida al siguiente modelo
+    (`gpt-oss-120b` → `gpt-oss-20b` → `qwen3.8-27b`; el chico, a Qwen), que tiene su propio
+    cupo. Un 400 por una generación inválida no cambia de modelo: lo corrige el Analyst. Si
+    respondió un respaldo, el informe lo dice.
+  - *Checkpointer* ([checkpoints.py](src/analista/checkpoints.py)): el estado del flujo se
+    guarda en SQLite después de cada nodo. Una pregunta que se cortó (cupo, red, proceso
+    caído) se retoma con `resume_pipeline` desde el último nodo completo, sin volver a pagar
+    lo ya analizado; las consultas nuevas siguen la numeración (`q3`, `q4`...). El estado solo
+    puede volver a leerse como las clases propias del proyecto.
+  - *Aprobación del plan* (interrupt): con `approve_plan=True`, el flujo se pausa después
+    del Planner y devuelve el plan; se retoma aprobándolo o con un plan editado, aunque sea
+    en otro proceso. Es lo que va a usar la interfaz para mostrar el plan antes de gastar
+    tokens.
 - **Evaluación** ([src/analista/evaluation/](src/analista/evaluation/)):
   - Un generador crea un CSV de ventas "sucio" (latin-1, `;`, coma decimal, `$`, `%`, títulos,
     fila Total, nota al pie) con patrones y anomalías plantadas a propósito (fila duplicada,

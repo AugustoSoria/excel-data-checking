@@ -97,6 +97,11 @@ class SQLRunner:
     def __exit__(self, *exc) -> None:
         self.close()
 
+    def continue_after(self, last_id: int) -> None:
+        """Sigue la numeración después de q{last_id}. Al reanudar un flujo con un runner nuevo,
+        las consultas nuevas no deben repetir los ids que ya cita el informe."""
+        self._ids = itertools.count(last_id + 1)
+
     def run(self, sql: str, max_rows: int | None = None) -> QueryResult:
         """`max_rows` permite un límite menor para una consulta (p. ej., lo que ve el LLM)."""
         limit = self.max_rows if max_rows is None else min(max_rows, self.max_rows)

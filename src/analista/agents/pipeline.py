@@ -1,9 +1,9 @@
 """Grafo completo: Planner → Analyst ⇄ Critic → Reporter.
 
-    START → planificar → analizar → verificar ─┬─→ analizar   (el Critic rechazó: reintento con su devolución)
-                            ▲                  ├─→ analizar   (siguiente subpregunta)
-                            └──────────────────┘
-                                               └─→ visualizar → reportar → END
+    START → planificar → aprobar_plan → analizar → verificar ─┬─→ analizar   (el Critic rechazó: reintento)
+                                           ▲                  ├─→ analizar   (siguiente subpregunta)
+                                           └──────────────────┘
+                                                              └─→ visualizar → reportar → END
 
 - Las subpreguntas se procesan en secuencia, no en paralelo: con el límite de tokens por
   minuto de Groq, varias en paralelo chocarían contra la cuota. Además, en secuencia cada
@@ -13,26 +13,39 @@
   informe: es mejor una respuesta con una advertencia explícita que ninguna.
 - El SQLRunner se comparte entre todas las subpreguntas: los ids de consulta (q1, q2...) son
   únicos en todo el informe.
+
+Recuperación ante fallas (etapa 8):
+- Con un checkpointer (ver checkpoints.py), el estado se guarda después de cada nodo. Si una
+  corrida se corta (cupo agotado, red, proceso caído), `resume_pipeline` la retoma desde el
+  último nodo completo: lo ya analizado y verificado no se vuelve a pagar.
+- `aprobar_plan`: con `approve_plan=True`, el flujo se pausa (interrupt) después del Planner
+  para que una persona apruebe o edite el plan antes de gastar tokens en el análisis.
+- Los modelos de respaldo están en llm.py. Si se usó alguno, el informe lo dice.
 """
 
 from __future__ import annotations
 
 import operator
+import re
+import uuid
 from dataclasses import dataclass, field
 from typing import Annotated, Any, TypedDict
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableLambda
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 
 from ..charts import ChartSpec
 from ..ingest import IngestResult, TableInfo
 from ..profile import profile_tables, render_profiles
+from ..llm import model_name
 from ..sql_tool import SQLRunner
 from .analyst import run_analyst
 from .common import add_tokens
 from .critic import CriticResult, review
-from .planner import make_plan
+from .planner import MAX_SUBQUESTIONS, make_plan
 from .reporter import build_report
 from .visualizer import choose_charts
 
@@ -56,6 +69,9 @@ class PipelineState(TypedDict, total=False):
     charts: list[ChartSpec]
     charts_fallback: bool
     report: str
+    approve_plan: bool         # pausar después del Planner para que una persona apruebe el plan
+    plan_edited: bool          # la persona cambió el plan
+    models: Annotated[list[str], operator.add]  # modelos que respondieron (para detectar respaldos)
 
 
 @dataclass
@@ -69,6 +85,8 @@ class PipelineResult:
     charts: list[ChartSpec] = field(default_factory=list)  # con nombre de archivo, en orden
     charts_fallback: bool = False
     usage: list[dict] = field(default_factory=list)
+    thread_id: str | None = None
+    fallback_models: list[str] = field(default_factory=list)  # respaldos que se usaron
 
     def query(self, query_id: str) -> dict | None:
         return next((q for a in self.attempts for q in a["queries"] if q["query_id"] == query_id), None)
@@ -98,10 +116,34 @@ def _run_preloaded(runner: SQLRunner, specs: list[dict]) -> list[dict]:
 
 
 def build_pipeline(
-    llm: BaseChatModel, llm_small: BaseChatModel, runner: SQLRunner, tables: list[TableInfo] | None = None,
+    llm: BaseChatModel,
+    llm_small: BaseChatModel,
+    runner: SQLRunner,
+    tables: list[TableInfo] | None = None,
+    checkpointer: Any = None,
+    tracker: "ModelTracker | None" = None,
 ):
     # Un paso propio en las trazas, como cada SQL del Analyst.
     revision_estandar = RunnableLambda(lambda specs: _run_preloaded(runner, specs), name="revision_estandar")
+    tracker = tracker or ModelTracker()
+    expected = {m for m in (model_name(llm), model_name(llm_small)) if m}
+
+    def tracked(node):
+        """Guarda en el estado qué modelos respondieron en el nodo: así se sabe si hubo un
+        respaldo aunque el flujo se haya reanudado en otro proceso."""
+        def wrapper(state: PipelineState) -> dict:
+            update = node(state)
+            return {**update, "models": tracker.drain()}
+        wrapper.__name__ = node.__name__
+        return wrapper
+
+    def fallback_notes(state: PipelineState) -> list[str]:
+        used = set(state.get("models", [])) | set(tracker.peek())
+        backups = sorted(used - expected) if expected else []
+        if not backups:
+            return []
+        return [f"Parte del análisis la hizo el modelo de respaldo {', '.join(backups)}, porque el "
+                "modelo principal no estuvo disponible (cupo diario agotado o falla del servicio)."]
 
     def planificar(state: PipelineState) -> dict:
         plan = make_plan(state["question"], state["profile_text"], llm_small, tables)
@@ -110,6 +152,18 @@ def build_pipeline(
             "index": 0, "revision": 0,
             "feedback": None, "usage": [_usage("planner", "chico", plan.tokens)],
         }
+
+    def aprobar_plan(state: PipelineState) -> dict:
+        if not state.get("approve_plan"):
+            return {}
+        # Pausa el flujo. Al reanudar, `interrupt` devuelve lo que mandó la persona: True
+        # (aprobado tal cual) o el plan editado (ya validado por `resume_pipeline`).
+        decision = interrupt({"question": state["question"], "plan": state["plan"]})
+        if decision is True or decision == state["plan"]:
+            return {}
+        # Las consultas preparadas corresponden al plan original: con otro plan, las escribe
+        # el Analyst.
+        return {"plan": list(decision), "preloaded": [], "plan_edited": True}
 
     def analizar(state: PipelineState) -> dict:
         subq = state["plan"][state["index"]]
@@ -167,7 +221,7 @@ def build_pipeline(
 
     def reportar(state: PipelineState) -> dict:
         rep = build_report(state["question"], state["results"], state["data_warnings"], llm, llm_small,
-                           charts=state.get("charts", []))
+                           charts=state.get("charts", []), notes=lambda: fallback_notes(state))
         return {
             "report": rep.markdown,
             "charts": rep.charts,
@@ -175,18 +229,29 @@ def build_pipeline(
         }
 
     g = StateGraph(PipelineState)
-    g.add_node("planificar", planificar)
-    g.add_node("analizar", analizar)
-    g.add_node("verificar", verificar)
-    g.add_node("visualizar", visualizar)
-    g.add_node("reportar", reportar)
+    for node in (planificar, aprobar_plan, analizar, verificar, visualizar, reportar):
+        g.add_node(node.__name__, tracked(node))
     g.add_edge(START, "planificar")
-    g.add_edge("planificar", "analizar")
+    g.add_edge("planificar", "aprobar_plan")
+    g.add_edge("aprobar_plan", "analizar")
     g.add_edge("analizar", "verificar")
     g.add_conditional_edges("verificar", despues_de_verificar, ["analizar", "visualizar"])
     g.add_edge("visualizar", "reportar")
     g.add_edge("reportar", END)
-    return g.compile(name="analista")
+    return g.compile(name="analista", checkpointer=checkpointer)
+
+
+@dataclass
+class PlanApproval:
+    """El flujo está pausado esperando que una persona apruebe o edite el plan."""
+
+    thread_id: str
+    question: str
+    plan: list[str]
+
+
+class PipelineNotFound(LookupError):
+    pass
 
 
 def run_pipeline(
@@ -196,20 +261,110 @@ def run_pipeline(
     llm: BaseChatModel,
     llm_small: BaseChatModel,
     config: dict | None = None,
-) -> PipelineResult:
+    *,
+    checkpointer: Any = None,
+    thread_id: str | None = None,
+    approve_plan: bool = False,
+) -> PipelineResult | PlanApproval:
+    """Corre el flujo completo.
+
+    Con `checkpointer`, el estado se guarda con `thread_id` (se genera si no se da) y la
+    corrida se puede reanudar con `resume_pipeline`. Con `approve_plan=True` (requiere
+    checkpointer) devuelve un `PlanApproval` y espera a `resume_pipeline(..., plan=...)`.
+    """
+    if approve_plan and checkpointer is None:
+        raise ValueError("aprobar el plan requiere un checkpointer: el flujo se pausa y se retoma")
+    tracker = ModelTracker()
+    graph = build_pipeline(llm, llm_small, runner, ingest.tables, checkpointer, tracker)
+    thread_id = thread_id or uuid.uuid4().hex
+    cfg = _config(config, tracker, thread_id if checkpointer is not None else None)
     profiles = profile_tables(ingest, runner)
-    graph = build_pipeline(llm, llm_small, runner, ingest.tables)
     state = graph.invoke(
         {
             "question": question,
             "profile_text": render_profiles(profiles),
             "data_warnings": [w for p in profiles for w in p.warnings],
-            "results": [], "attempts": [], "usage": [],
+            "results": [], "attempts": [], "usage": [], "models": [],
+            "approve_plan": approve_plan,
         },
-        {**(config or {}), "recursion_limit": 100},
+        cfg,
     )
+    return _outcome(state, thread_id if checkpointer is not None else None, graph, llm, llm_small)
+
+
+def resume_pipeline(
+    thread_id: str,
+    ingest: IngestResult,
+    runner: SQLRunner,
+    llm: BaseChatModel,
+    llm_small: BaseChatModel,
+    checkpointer: Any,
+    *,
+    plan: list[str] | bool | None = None,
+    config: dict | None = None,
+) -> PipelineResult | PlanApproval:
+    """Retoma un flujo guardado.
+
+    - Pausado en la aprobación del plan: `plan=True` lo aprueba; una lista lo reemplaza.
+    - Cortado por un error: sigue desde el último nodo completo (`plan` debe ser None).
+    - Ya terminado: devuelve el resultado guardado, sin llamar a ningún modelo.
+    """
+    tracker = ModelTracker()
+    graph = build_pipeline(llm, llm_small, runner, ingest.tables, checkpointer, tracker)
+    cfg = _config(config, tracker, thread_id)
+    snapshot = graph.get_state(cfg)
+    if not snapshot.values:
+        raise PipelineNotFound(f"no hay un flujo guardado con id {thread_id!r}")
+    waiting = any(t.interrupts for t in snapshot.tasks)
+    if not snapshot.next:
+        return _outcome(snapshot.values, thread_id, graph, llm, llm_small)
+    if plan is not None and not waiting:
+        raise ValueError("este flujo no está esperando la aprobación de un plan")
+    # Las consultas nuevas siguen la numeración de las que ya están en el estado.
+    runner.continue_after(_last_query_id(snapshot.values))
+    command = Command(resume=_validate_plan(plan)) if waiting else None
+    state = graph.invoke(command, cfg)
+    return _outcome(state, thread_id, graph, llm, llm_small)
+
+
+class ModelTracker(BaseCallbackHandler):
+    """Registra qué modelo respondió cada llamada (con respaldos, puede no ser el principal)."""
+
+    def __init__(self) -> None:
+        self._models: list[str] = []
+
+    def on_llm_end(self, response, **kwargs: Any) -> None:
+        for gens in response.generations:
+            for g in gens:
+                meta = getattr(getattr(g, "message", None), "response_metadata", None) or {}
+                if meta.get("model_name"):
+                    self._models.append(meta["model_name"])
+
+    def peek(self) -> list[str]:
+        return list(self._models)
+
+    def drain(self) -> list[str]:
+        out, self._models = self._models, []
+        return out
+
+
+def _config(config: dict | None, tracker: ModelTracker, thread_id: str | None) -> dict:
+    cfg = {**(config or {}), "recursion_limit": 100}
+    # Las trazas (tracing.py) pasan sus callbacks como lista; se suma el tracker sin tocarla.
+    cfg["callbacks"] = [*(cfg.get("callbacks") or []), tracker]
+    if thread_id is not None:
+        cfg["configurable"] = {**cfg.get("configurable", {}), "thread_id": thread_id}
+    return cfg
+
+
+def _outcome(state: dict, thread_id: str | None, graph, llm, llm_small) -> PipelineResult | PlanApproval:
+    pending = state.get("__interrupt__")
+    if pending:
+        return PlanApproval(thread_id=thread_id or "", question=state["question"], plan=list(state["plan"]))
+    expected = {m for m in (model_name(llm), model_name(llm_small)) if m}
+    used = set(state.get("models", []))
     return PipelineResult(
-        question=question,
+        question=state["question"],
         plan=state["plan"],
         plan_fallback=state.get("plan_fallback", False),
         results=state["results"],
@@ -218,7 +373,27 @@ def run_pipeline(
         charts=state.get("charts", []),
         charts_fallback=state.get("charts_fallback", False),
         usage=[u for u in state["usage"] if u["input"] or u["output"]],
+        thread_id=thread_id,
+        fallback_models=sorted(used - expected) if expected else [],
     )
+
+
+def _validate_plan(plan: list[str] | bool | None) -> list[str] | bool:
+    if plan is None or plan is True:
+        return True
+    if plan is False or not isinstance(plan, list):
+        raise ValueError("el plan tiene que ser True (aprobarlo) o una lista de subpreguntas")
+    clean = [str(s).strip() for s in plan if str(s).strip()]
+    if not 1 <= len(clean) <= MAX_SUBQUESTIONS:
+        raise ValueError(f"el plan tiene que tener entre 1 y {MAX_SUBQUESTIONS} subpreguntas")
+    return clean
+
+
+def _last_query_id(state: dict) -> int:
+    attempts = list(state.get("attempts", [])) + ([state["current"]] if state.get("current") else [])
+    ids = [int(m.group(1)) for a in attempts for q in a.get("queries", [])
+           if (m := re.fullmatch(r"q(\d+)", q["query_id"]))]
+    return max(ids, default=0)
 
 
 # ---------------------------------------------------------------------------

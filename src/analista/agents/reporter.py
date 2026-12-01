@@ -47,6 +47,7 @@ def build_report(
     llm: BaseChatModel | None = None,
     llm_small: BaseChatModel | None = None,
     charts: list[ChartSpec] | None = None,
+    notes=None,
 ) -> ReportResult:
     """`results`: una entrada por subpregunta (ver pipeline.py). `charts`: gráficos elegidos
     por el Visualizer; se les asigna nombre de archivo (grafico_N.png) y se insertan debajo de
@@ -68,7 +69,9 @@ def build_report(
         for i, r in enumerate(results):
             md += [f"## {r['question']}", "", _answer_text(r), "", *_images(charts, i)]
 
-    warnings = _warnings(results, report)
+    # `notes`: advertencias del flujo (p. ej. que respondió un modelo de respaldo). Es una
+    # función porque la conclusión de arriba también puede haber usado el respaldo.
+    warnings = _warnings(results, report) + (notes() if notes else [])
     if warnings:
         md += ["## Advertencias", "", *[f"- {w}" for w in warnings], ""]
     if data_warnings:

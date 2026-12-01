@@ -73,3 +73,35 @@ class _Bound:
 
     def invoke(self, messages):
         return self.llm._next(messages, self.tools, **self.kwargs)
+
+
+def chat_model(script, model_name: str = "principal", answered_by: str | None = None):
+    """Modelo de chat simulado que es un Runnable de verdad (dispara callbacks, admite
+    `with_fallbacks`) e informa en `response_metadata` qué modelo respondió."""
+    from langchain_core.language_models import BaseChatModel
+    from langchain_core.outputs import ChatGeneration, ChatResult
+
+    class _Chat(BaseChatModel):
+        model_name: str
+        answered_by: str
+        script: list
+        calls: list
+
+        @property
+        def _llm_type(self) -> str:
+            return "scripted"
+
+        def bind_tools(self, tools, **kwargs):
+            return self.bind(tools=tools, **kwargs)
+
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            self.calls.append({"messages": messages, **kwargs})
+            if not self.script:
+                raise AssertionError(f"El modelo simulado '{self.model_name}' se quedó sin respuestas")
+            item = self.script.pop(0)
+            if isinstance(item, Exception):
+                raise item
+            msg = item.model_copy(update={"response_metadata": {"model_name": self.answered_by}})
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    return _Chat(model_name=model_name, answered_by=answered_by or model_name, script=list(script), calls=[])

@@ -43,7 +43,9 @@ def main(argv: list[str] | None = None) -> int:
     cache = None if args.sin_cache else enable_cache(Path(".cache") / "llm.sqlite")
 
     report = run_evaluation(
-        make_llm(args.modelo), make_llm(args.modelo_chico), args.modelo, args.modelo_chico,
+        # Sin modelos de respaldo: la evaluación compara siempre los mismos modelos.
+        make_llm(args.modelo, fallbacks=False), make_llm(args.modelo_chico, fallbacks=False),
+        args.modelo, args.modelo_chico,
         work_dir=Path(".cache") / "eval", systems=systems,
         case_ids=[c.strip() for c in args.casos.split(",") if c.strip()] or None,
         critic=not args.sin_critic, cache=cache,

@@ -334,7 +334,9 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
     g.add_edge("decidir", "actuar")
     g.add_conditional_edges("actuar", siguiente, ["decidir", "estructurar", END])
     g.add_edge("estructurar", END)
-    return g.compile(name="analyst")
+    # Sin checkpointer propio: si no, heredaría el del flujo completo y al reanudar retomaría
+    # la subpregunta a mitad de camino, con un runner nuevo. Se reanuda desde el nodo del flujo.
+    return g.compile(name="analyst", checkpointer=False)
 
 
 def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuesta, str | None, dict]:
