@@ -3,8 +3,6 @@
 Subí un CSV o Excel y hacé preguntas en lenguaje natural; recibí un informe con números,
 gráficos y explicación.
 
-> En construcción. Etapa actual: **8 — Recuperación ante fallas**.
-
 ## Instalación y tests
 
 Requiere [uv](https://docs.astral.sh/uv/).
@@ -13,11 +11,55 @@ Requiere [uv](https://docs.astral.sh/uv/).
 uv sync
 copy .env.example .env
 uv run pytest
+uv run streamlit run app.py
 uv run python -m analista.evaluation
 ```
 
 En `.env` va la API key de Groq (gratis en https://console.groq.com/keys). Los tests no la
 necesitan: usan un LLM simulado.
+
+## Demo pública
+
+`app.py` (Streamlit) tiene dos pestañas:
+- **Ejemplos precalculados**: informes ya generados sobre dos archivos propios (gastos de una
+  oficina con una instrucción escondida en una celda, y ventas sintéticas con anomalías
+  plantadas), cada uno con su **traza pública en Langfuse**. No gastan tokens. Se generan con
+  `uv run python -m analista.demo.precompute`.
+- **Probá con tus datos**: un archivo de ejemplo o uno propio (CSV o .xlsx, hasta 10 MB) →
+  pregunta → el plan del Planner para aprobar o editar → informe con gráficos y descarga en
+  PDF o Markdown. Si Groq se corta a mitad de camino, se reintenta desde donde quedó.
+
+Responde con la key de Groq del autor, con dos límites por día
+([limits.py](src/analista/demo/limits.py)):
+- **Presupuesto global de tokens** (por defecto 250.000 entre todos los modelos): es lo que
+  protege el cupo. Una pregunta solo empieza si queda margen para una pregunta cara (40.000),
+  así no se corta a mitad de un análisis.
+- **Preguntas por visitante** (por defecto 3, por IP): es un límite de cortesía, no de
+  seguridad. La IP se puede falsear y varias personas pueden compartir una. Las IP no se
+  guardan: se guarda un hash con sal.
+
+Cada visitante trabaja en una carpeta temporal propia, con nombre aleatorio, que se borra
+después de 2 horas sin uso. Sus preguntas no se trazan en Langfuse (las trazas guardarían sus
+datos en la cuenta del autor), salvo que se active `DEMO_TRAZAR_VISITANTES=1`.
+
+### Deploy en Streamlit Community Cloud
+
+1. Subir el repo a GitHub con `ejemplos/precalculados/` incluido.
+2. En https://share.streamlit.io: *Create app* → el repo, la rama y `app.py` como archivo
+   principal. En *Advanced settings*, Python 3.12. Las dependencias salen de `uv.lock`.
+3. En *Secrets* (formato TOML):
+   ```
+   GROQ_API_KEY = "..."
+   DEMO_SAL_IP = "un texto al azar"
+   # Opcionales: DEMO_TOKENS_POR_DIA, DEMO_PREGUNTAS_POR_IP, DEMO_TOKENS_MINIMOS
+   ```
+   Streamlit expone las claves de primer nivel como variables de entorno.
+4. Después del primer deploy, conviene comprobar que el límite por visitante distingue IP
+   distintas (abriendo la app desde otra red). Si detrás del proxy de Streamlit todas las
+   visitas llegaran con la misma IP, el límite sería compartido entre todos.
+
+Los contadores de uso viven en el disco de la app: si Streamlit la reinicia, vuelven a cero
+ese día.
 
 ## Resultados de la evaluación
 

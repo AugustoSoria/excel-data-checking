@@ -259,3 +259,12 @@ def test_tabla_sin_cita_se_atribuye_a_la_consulta_que_la_contiene():
     # Si algún número no está en ninguna consulta, la tabla queda sin cita.
     wrong = text.replace("234105.84", "243105.84")
     assert cite_tables(wrong, queries, value_in) == wrong
+
+
+def test_identificadores_no_son_cifras():
+    from analista.agents.common import table_figures, uncited_numbers
+    # Caso real (gastos.csv): un CUIT en una tabla citada y en un texto.
+    table = ("Filas con nulos [q7]:\n| fecha | cuit | importe | descuento |\n|---|---|---|---|\n"
+             "| 2026-01-05 | 03-71234567-9 | **‑1500** | 5 % |")
+    assert table_figures(table) == [("1500", [-1500.0], ["q7"]), ("5", [5.0], ["q7"])]
+    assert uncited_numbers("Fila: 2026‑02‑28 | Taxi | 20‑12345678‑3 | 1500") == ["1500"]

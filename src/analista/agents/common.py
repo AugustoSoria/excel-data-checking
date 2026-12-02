@@ -101,18 +101,22 @@ def cited_tables(text: str) -> list[tuple[int, int, int, list[str]]]:
 
 
 def table_figures(text: str) -> list[tuple[str, list[float], list[str]]]:
-    """Números del cuerpo de las tablas citadas que no tienen cita propia:
-    (texto, interpretaciones posibles como número, ids de la tabla). Las fechas no cuentan."""
-    clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _DATE.sub(lambda m: " " * len(m.group(0)), text))
+    """Celdas numéricas del cuerpo de las tablas citadas que no tienen cita propia:
+    (texto, interpretaciones posibles como número, ids de la tabla).
+
+    Se evalúa la celda entera: solo cuenta si toda la celda es un número (con signo, $ o %).
+    Una celda copiada de un resultado es un valor; "03-71234567-9" (un CUIT) o "2026-01-05"
+    son textos, no los números 03, 71234567 y 9 (caso real: 8 advertencias falsas)."""
     out = []
     for _, start, end, ids in cited_tables(text):
-        for m in _NUMBER.finditer(clean, start, end):
-            tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
-            if _MASK in tail:
-                continue  # tiene su propia cita: la verifica la extracción de cifras
-            before = clean[max(start, m.start() - 3):m.start()].rstrip(" *_`")
-            sign = -1 if before and before[-1] in _MINUS else 1
-            out.append((m.group(0).strip(), [sign * v for v in parse_number_variants(m.group(0))], ids))
+        for row in text[start:end].split("\n"):
+            for cell in row.strip().strip("|").split("|"):
+                if CITATION.search(cell):
+                    continue  # tiene su propia cita: la verifica la extracción de cifras
+                m = _CELL_NUMBER.fullmatch(cell.strip().strip("*_` ").strip())
+                if m:
+                    sign = -1 if m.group(1) else 1
+                    out.append((m.group(2), [sign * v for v in parse_number_variants(m.group(2))], ids))
     return out
 
 
@@ -179,7 +183,13 @@ _DATE = re.compile(
 # Miles agrupados de a 3 ("127 466,35", "1.234,5") solo si no sigue otro dígito: así
 # "12.3605" es un número y no "12.360" + "5". Un dígito pegado a letras ("Q1", "IVA21") no es
 # una cifra.
-_NUMBER = re.compile(r"(?<![A-Za-z_\d])(?:\d{1,3}(?:[ \u202f\u00a0.,]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?)")
+_NUMBER_CORE = r"\d{1,3}(?:[ \u202f\u00a0.,]\d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
+_NUMBER = re.compile(r"(?<![A-Za-z_\d])(?:" + _NUMBER_CORE + ")")
+# Una celda de tabla que es un n\u00famero: signo opcional, "$" y "%" opcionales.
+_CELL_NUMBER = re.compile(r"([-\u2011\u2212])?\s*\$?\s*(" + _NUMBER_CORE + r")\s*%?")
+# Identificadores: 3 o m\u00e1s grupos de d\u00edgitos unidos por guiones (CUIT 20-12345678-3, tel\u00e9fonos).
+# No son cifras, como las fechas.
+_CODE = re.compile(r"\b\d+(?:[-\u2011]\d+){2,}\b")
 _YEAR = re.compile(r"(19|20)\d\d")
 _MASK = "\x00"
 
@@ -196,7 +206,7 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     """
     # Las citas se enmascaran (sin cambiar posiciones) para que el "2" de "[q2]" no cuente
     # como un número; la máscara marca dónde había una cita.
-    clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _DATE.sub(lambda m: " " * len(m.group(0)), text))
+    clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _not_figures(text))
     matches = list(_NUMBER.finditer(clean))
     tables = [(a, b) for a, _, b, _ in cited_tables(text)]
     cited, uncited = set(), []
@@ -207,7 +217,7 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
             cited.add(_digits(m.group(0)))
         else:
             uncited.append(m.group(0))
-    exempt_digits = {_digits(n) for n in _NUMBER.findall(_DATE.sub(" ", exempt))}
+    exempt_digits = {_digits(n) for n in _NUMBER.findall(_not_figures(exempt))}
     out = []
     for n in uncited:
         d = _digits(n)
@@ -300,3 +310,9 @@ def invoke_json(llm_json, prompt: list[AnyMessage], model: type[T], attempts: in
             error = short_error(e)
             prompt = [*prompt, reply, HumanMessage(f"El JSON no es válido: {error}. Corregilo.")]
     return None, error, replies
+
+
+def _not_figures(text: str) -> str:
+    """Borra fechas e identificadores (sin cambiar posiciones): no son cifras a verificar."""
+    blank = lambda m: " " * len(m.group(0))  # noqa: E731
+    return _DATE.sub(blank, _CODE.sub(blank, text))

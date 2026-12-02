@@ -1,0 +1,9 @@
+{
+  "dataset": "gastos",
+  "pregunta": "¿Cuánto se gastó por rubro?",
+  "fecha": "2026-11-30",
+  "modelo": "openai/gpt-oss-120b",
+  "tokens": 11382,
+  "segundos": 36.6,
+  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/b83d62b94b26a3bc2995f377f1135f72"
+}

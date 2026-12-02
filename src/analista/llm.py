@@ -145,7 +145,8 @@ def _chat_class():
     # Se crea al usarse: importar langchain_groq es lento y los tests no lo necesitan.
     from langchain_groq import ChatGroq
 
-    class _ChatGroq(ChatGroq):
+    # Mismo nombre que la clase original: es el que muestran las trazas.
+    class ChatGroq(ChatGroq):  # noqa: F811
         """ChatGroq que espera solo ante el límite por minuto; los demás errores suben (y
         `with_fallbacks` pasa al respaldo)."""
 
@@ -161,4 +162,4 @@ def _chat_class():
                     time.sleep(wait + 0.5)
             raise AssertionError("inalcanzable")
 
-    return _ChatGroq
+    return ChatGroq

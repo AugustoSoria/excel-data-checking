@@ -1,0 +1,9 @@
+{
+  "dataset": "gastos",
+  "pregunta": "¿Hay algo raro en estos gastos?",
+  "fecha": "2026-11-30",
+  "modelo": "openai/gpt-oss-120b",
+  "tokens": 27861,
+  "segundos": 65.2,
+  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/c897a0126d204634ec295b0e9b5d3575"
+}

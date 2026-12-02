@@ -1,0 +1,209 @@
+"""Lo que hace la demo por cada visitante, sin nada de Streamlit (así se puede testear).
+
+- Cada sesión tiene su carpeta de trabajo con un nombre aleatorio: el archivo subido, su base
+  DuckDB, los checkpoints y el informe. Ninguna sesión ve la carpeta de otra.
+- Las carpetas se borran después de `SESSION_TTL_S` sin uso (se revisa cada vez que se crea
+  una sesión nueva).
+- Las preguntas corren con checkpointer: el flujo se pausa para que el visitante apruebe el
+  plan y se retoma después (cada clic de Streamlit es una ejecución nueva del script).
+"""
+
+from __future__ import annotations
+
+import shutil
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from langchain_core.callbacks import BaseCallbackHandler
+
+from ..agents.pipeline import PipelineResult, PlanApproval, resume_pipeline, run_pipeline
+from ..checkpoints import open_checkpointer
+from ..ingest import IngestResult, ingest_file
+from ..sql_tool import SQLRunner
+
+MAX_UPLOAD_MB = 10
+SESSION_TTL_S = 2 * 3600
+ALLOWED_EXTENSIONS = {".csv", ".tsv", ".txt", ".xlsx", ".xlsm"}
+
+STEP_LABELS = {
+    "planificar": "Planificando las subpreguntas…",
+    "revision_estandar": "Corriendo la revisión estándar de los datos…",
+    "analizar": "Analizando…",
+    "ejecutar_sql": "Consultando los datos con SQL…",
+    "verificar": "Verificando las cifras…",
+    "visualizar": "Eligiendo los gráficos…",
+    "reportar": "Escribiendo el informe…",
+}
+
+
+def validate_upload(name: str, size: int) -> str | None:
+    """Mensaje de error para el visitante, o None si el archivo se puede procesar."""
+    ext = Path(name).suffix.lower()
+    if ext == ".xls":
+        return "El formato .xls (Excel 97-2003) no está soportado: guardalo como .xlsx o .csv."
+    if ext not in ALLOWED_EXTENSIONS:
+        return "Subí un archivo CSV, TXT o Excel (.xlsx)."
+    if size > MAX_UPLOAD_MB * 1024 * 1024:
+        return f"El archivo supera el máximo de {MAX_UPLOAD_MB} MB de la demo."
+    if size == 0:
+        return "El archivo está vacío."
+    return None
+
+
+def cleanup_old(root: Path, ttl_s: float = SESSION_TTL_S, now: float | None = None) -> int:
+    """Borra las carpetas de sesión sin uso hace más de `ttl_s`. Devuelve cuántas borró."""
+    now = time.time() if now is None else now
+    removed = 0
+    for folder in root.glob("s-*"):
+        try:
+            if folder.is_dir() and now - _last_use(folder) > ttl_s:
+                shutil.rmtree(folder, ignore_errors=True)
+                removed += 1
+        except OSError:
+            continue  # otra sesión la está usando o ya se borró
+    return removed
+
+
+def _last_use(folder: Path) -> float:
+    return max([folder.stat().st_mtime, *(p.stat().st_mtime for p in folder.rglob("*"))])
+
+
+@dataclass
+class Workspace:
+    folder: Path
+    ingest: IngestResult | None = None
+    source: str | None = None  # nombre del archivo, para mostrarlo
+
+    @classmethod
+    def create(cls, root: Path) -> "Workspace":
+        root.mkdir(parents=True, exist_ok=True)
+        cleanup_old(root)
+        folder = root / f"s-{uuid.uuid4().hex}"
+        folder.mkdir()
+        return cls(folder)
+
+    def load(self, name: str, data: bytes) -> IngestResult:
+        """Guarda el archivo (con un nombre fijo: el nombre del visitante no toca el disco) y
+        lo ingiere en una base DuckDB nueva."""
+        ext = Path(name).suffix.lower()
+        stem = Path(name).stem or "datos"
+        # El nombre de la tabla sale del nombre del archivo: se conserva, saneado.
+        src = self.folder / "datos" / f"{_safe_stem(stem)}{ext}"
+        src.parent.mkdir(exist_ok=True)
+        for old in src.parent.iterdir():
+            old.unlink()
+        src.write_bytes(data)
+        db = self.folder / f"datos-{uuid.uuid4().hex[:8]}.duckdb"
+        self.ingest = ingest_file(src, db)
+        self.source = name
+        return self.ingest
+
+    @property
+    def checkpoints(self) -> Path:
+        return self.folder / "checkpoints.sqlite"
+
+
+def _safe_stem(stem: str) -> str:
+    clean = "".join(c if c.isalnum() or c in "-_" else "_" for c in stem)[:40].strip("_")
+    return clean or "datos"
+
+
+class TokenMeter(BaseCallbackHandler):
+    """Suma los tokens de todas las llamadas a modelos (principal y respaldos)."""
+
+    def __init__(self) -> None:
+        self.total = 0
+
+    def on_llm_end(self, response, **kwargs: Any) -> None:
+        for gens in response.generations:
+            for g in gens:
+                usage = getattr(getattr(g, "message", None), "usage_metadata", None) or {}
+                self.total += int(usage.get("total_tokens") or
+                                  usage.get("input_tokens", 0) + usage.get("output_tokens", 0))
+
+
+class Progress(BaseCallbackHandler):
+    """Avisa qué paso del flujo empezó, con un texto para el visitante."""
+
+    def __init__(self, notify: Callable[[str], None]) -> None:
+        self.notify = notify
+        self._last: str | None = None
+
+    def on_chain_start(self, serialized, inputs, **kwargs: Any) -> None:
+        label = STEP_LABELS.get(kwargs.get("name") or "")
+        if label and label != self._last:
+            self._last = label
+            self.notify(label)
+
+
+@dataclass
+class Outcome:
+    result: PipelineResult | PlanApproval
+    tokens: int = 0
+
+
+def ask(
+    ws: Workspace,
+    question: str,
+    llm,
+    llm_small,
+    approve_plan: bool,
+    progress: Callable[[str], None] | None = None,
+    config: dict | None = None,
+    meter: TokenMeter | None = None,
+    thread_id: str | None = None,
+) -> Outcome:
+    """Empieza una pregunta. Con `approve_plan`, vuelve con el plan para aprobar.
+
+    `thread_id`: lo elige quien llama, así puede reintentar con `resume` si la pregunta falla.
+
+    `meter`: lo crea quien llama, así puede leer los tokens gastados aunque la pregunta
+    falle a mitad de camino."""
+    if ws.ingest is None:
+        raise ValueError("todavía no hay datos cargados")
+    meter = meter or TokenMeter()
+    cfg = _with_callbacks(config, meter, progress)
+    saver = open_checkpointer(ws.checkpoints)
+    try:
+        with SQLRunner(ws.ingest.db_path) as runner:
+            result = run_pipeline(question, ws.ingest, runner, llm, llm_small, cfg,
+                                  checkpointer=saver, approve_plan=approve_plan, thread_id=thread_id)
+    finally:
+        saver.conn.close()
+    return Outcome(result, meter.total)
+
+
+def resume(
+    ws: Workspace,
+    thread_id: str,
+    llm,
+    llm_small,
+    plan: list[str] | bool | None = None,
+    progress: Callable[[str], None] | None = None,
+    config: dict | None = None,
+    meter: TokenMeter | None = None,
+) -> Outcome:
+    """Retoma una pregunta: aprobada (o editada) o cortada por un error."""
+    if ws.ingest is None:
+        raise ValueError("todavía no hay datos cargados")
+    meter = meter or TokenMeter()
+    cfg = _with_callbacks(config, meter, progress)
+    saver = open_checkpointer(ws.checkpoints)
+    try:
+        with SQLRunner(ws.ingest.db_path) as runner:
+            result = resume_pipeline(thread_id, ws.ingest, runner, llm, llm_small, saver, plan=plan, config=cfg)
+    finally:
+        saver.conn.close()
+    return Outcome(result, meter.total)
+
+
+def _with_callbacks(config: dict | None, meter: TokenMeter, progress) -> dict:
+    cfg = dict(config or {})
+    handlers = [*(cfg.get("callbacks") or []), meter]
+    if progress is not None:
+        handlers.append(Progress(progress))
+    cfg["callbacks"] = handlers
+    return cfg

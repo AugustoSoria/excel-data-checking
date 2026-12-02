@@ -42,7 +42,12 @@ def markdown_to_pdf(md_text: str, images_dir: Path, out_path: Path) -> Path:
     pdf.add_font("dejavu", "B", fonts / "DejaVuSans-Bold.ttf")
     pdf.add_font("dejavu", "I", fonts / "DejaVuSans-Oblique.ttf")
     pdf.add_font("dejavu", "BI", fonts / "DejaVuSans-BoldOblique.ttf")
+    # Todas las variantes: un código dentro de negrita o cursiva (`**`q7`**`) pide la mono en
+    # negrita; sin ella, el PDF entero fallaba.
     pdf.add_font("dejavumono", "", fonts / "DejaVuSansMono.ttf")
+    pdf.add_font("dejavumono", "B", fonts / "DejaVuSansMono-Bold.ttf")
+    pdf.add_font("dejavumono", "I", fonts / "DejaVuSansMono-Oblique.ttf")
+    pdf.add_font("dejavumono", "BI", fonts / "DejaVuSansMono-BoldOblique.ttf")
     pdf.set_margins(18, 18, 18)
     pdf.set_auto_page_break(True, margin=18)
     pdf.add_page()

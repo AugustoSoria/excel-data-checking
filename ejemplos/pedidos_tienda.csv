@@ -1,0 +1,437 @@
+﻿Pedidos tienda online - Junio a noviembre 2026;;;;;;;;;;;;;
+;;;;;;;;;;;;;
+Nro pedido;Fecha;Provincia;Canal;Producto;Categoría;Cantidad;Precio unitario;Envío;Costo envío;Medio de pago;Cuotas;Estado;Total
+10001;03/06/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 69.900,00
+10002;04/06/2026;Santa Fe;Instagram;Termo 1 L;Matería;4;$ 62.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 255.900,00
+10003;04/06/2026;Buenos Aires;Instagram;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 62.000,00
+10004;04/06/2026;CABA;Web propia;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 44.900,00
+10005;04/06/2026;Córdoba;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 30.300,00
+10006;05/06/2026;Neuquén;Mercado Libre;Yerbera y azucarera;Matería;1;$ 15.800,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 22.700,00
+10007;07/06/2026;CABA;Web propia;Termo 1 L;Matería;4;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 253.400,00
+10008;07/06/2026;Santa Fe;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 27.900,00
+10009;07/06/2026;CABA;Web propia;Taza cerámica;Bazar;2;$ 12.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Devuelto;$ 25.000,00
+10010;07/06/2026;Córdoba;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 25.400,00
+10011;07/06/2026;Santa Fe;Web propia;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 43.900,00
+10012;08/06/2026;CABA;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 23.900,00
+10013;09/06/2026;CABA;Web propia;Termo 1 L;Matería;4;$ 62.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 255.900,00
+10014;09/06/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;Retiro en local;$ 0,00;Transferencia;1;Cancelado;$ 97.000,00
+10015;09/06/2026;Salta;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 27.900,00
+10016;10/06/2026;Córdoba;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 31.800,00
+10017;11/06/2026;Mendoza;Web propia;Termo 1 L;Matería;4;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 254.900,00
+10018;11/06/2026;Chubut;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 32.800,00
+10019;11/06/2026;CABA;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 43.900,00
+10020;12/06/2026;CABA;Mercado Libre;Set de vasos x6;Bazar;1;$ 33.900,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 33.900,00
+10021;12/06/2026;Santa Fe;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 20.400,00
+10022;13/06/2026;Buenos Aires;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Retiro en local;$ 0,00;Transferencia;1;Cancelado;$ 15.800,00
+10023;13/06/2026;Mendoza;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 55.400,00
+10024;14/06/2026;Santa Fe;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 17.900,00
+10025;14/06/2026;Córdoba;Instagram;Mate de calabaza;Matería;3;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 62.400,00
+10026;14/06/2026;CABA;Web propia;Remera algodón;Indumentaria;3;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;6;Devuelto;$ 69.900,00
+10027;14/06/2026;Mendoza;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 44.900,00
+10028;14/06/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 97.000,00
+10029;15/06/2026;Buenos Aires;Mercado Libre;Remera algodón;Indumentaria;3;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 69.900,00
+10030;15/06/2026;CABA;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 53.900,00
+10031;15/06/2026;Buenos Aires;Instagram;Set de vasos x6;Bazar;1;$ 33.900,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 33.900,00
+10032;15/06/2026;CABA;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 49.800,00
+10033;16/06/2026;CABA;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 62.000,00
+10034;17/06/2026;Salta;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 30.300,00
+10035;17/06/2026;Buenos Aires;Web propia;Bombilla de alpaca;Matería;3;$ 24.900,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 74.700,00
+10036;17/06/2026;CABA;Web propia;Bombilla de alpaca;Matería;2;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 57.700,00
+10037;17/06/2026;Neuquén;Web propia;Bombilla de alpaca;Matería;3;$ 24.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 80.100,00
+10038;18/06/2026;Neuquén;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 67.400,00
+10039;18/06/2026;Chubut;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 30.300,00
+10040;18/06/2026;Entre Ríos;Instagram;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 30.300,00
+10041;18/06/2026;Tucumán;Mercado Libre;Mate de calabaza;Matería;500;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 9.256.900,00
+10042;18/06/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 26.400,00
+10043;19/06/2026;Córdoba;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 24.800,00
+10044;19/06/2026;CABA;Mercado Libre;Tabla de asado;Bazar;3;$ 41.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 130.900,00
+10045;20/06/2026;Buenos Aires;Mercado Libre;Buzo frisa;Indumentaria;2;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 102.400,00
+10046;20/06/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 68.900,00
+10047;21/06/2026;Tucumán;Instagram;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 21.200,00
+10048;22/06/2026;CABA;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 24.900,00
+10049;25/06/2026;Santa Fe;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 26.400,00
+10050;27/06/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 69.900,00
+10051;27/06/2026;CABA;Instagram;Mate de calabaza;Matería;4;$ 18.500,00;OCA;$ 6.900,00;Efectivo;1;Cancelado;$ 80.900,00
+10052;27/06/2026;Córdoba;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 19.400,00
+10053;28/06/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Devuelto;$ 30.300,00
+10054;29/06/2026;Mendoza;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 22.700,00
+10055;29/06/2026;Buenos Aires;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 24.800,00
+10056;29/06/2026;Entre Ríos;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 25.400,00
+10057;30/06/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 18.500,00
+10058;30/06/2026;Córdoba;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 43.900,00
+10059;30/06/2026;Salta;Web propia;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 55.200,00
+10060;30/06/2026;Tucumán;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 30.300,00
+10061;01/07/2026;Entre Ríos;Instagram;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 48.900,00
+10062;01/07/2026;CABA;Web propia;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 130.900,00
+10063;01/07/2026;Buenos Aires;Instagram;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 130.900,00
+10064;02/07/2026;CABA;Mercado Libre;Gorra bordada;Indumentaria;2;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;3;Cancelado;$ 41.700,00
+10065;02/07/2026;CABA;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 28.900,00
+10066;03/07/2026;Santa Fe;Mercado Libre;Remera algodón;Indumentaria;2;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 49.900,00
+10067;03/07/2026;Buenos Aires;Web propia;Yerbera y azucarera;Matería;2;$ 15.800,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 39.500,00
+10068;03/07/2026;Tucumán;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 69.900,00
+10069;03/07/2026;Santa Fe;Web propia;Termo 1 L;Matería;2;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Cancelado;$ 131.900,00
+10070;03/07/2026;Salta;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 27.900,00
+10071;03/07/2026;CABA;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 46.400,00
+10072;04/07/2026;Córdoba;Mercado Libre;Remera algodón;Indumentaria;2;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 48.900,00
+10073;04/07/2026;Mendoza;Instagram;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 19.400,00
+10074;05/07/2026;CABA;Mercado Libre;Remera algodón;Indumentaria;4;$ 21.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 91.900,00
+10075;05/07/2026;CABA;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 21.200,00
+10076;07/07/2026;CABA;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 49.800,00
+10077;08/07/2026;Entre Ríos;Mercado Libre;Mate de calabaza;Matería;3;$ 18.500,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 60.900,00
+10078;08/07/2026;Buenos Aires;Instagram;Buzo frisa;Indumentaria;2;$ 48.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 97.000,00
+10079;08/07/2026;Tucumán;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 23.900,00
+10080;09/07/2026;Buenos Aires;Web propia;Taza cerámica;Bazar;3;$ 12.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 42.900,00
+10081;09/07/2026;Buenos Aires;Instagram;Set de vasos x6;Bazar;1;$ 33.900,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 40.800,00
+10082;10/07/2026;Buenos Aires;Instagram;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 23.800,00
+10083;11/07/2026;Neuquén;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 28.900,00
+10084;11/07/2026;Buenos Aires;Mercado Libre;Gorra bordada;Indumentaria;4;$ 16.900,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 75.500,00
+10085;11/07/2026;CABA;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 16.900,00
+10086;11/07/2026;Neuquén;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 67.400,00
+10087;12/07/2026;CABA;Web propia;Mate de calabaza;Matería;4;$ 18.500,00;Correo Argentino;$ 5.400,00;Transferencia;1;Devuelto;$ 79.400,00
+10088;12/07/2026;CABA;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 67.400,00
+10089;12/07/2026;Buenos Aires;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 19.400,00
+10090;12/07/2026;CABA;Web propia;Gorra bordada;Indumentaria;4;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 75.500,00
+10091;12/07/2026;Buenos Aires;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 46.400,00
+10092;13/07/2026;Córdoba;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 23.800,00
+10093;15/07/2026;Buenos Aires;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 53.900,00
+10094;17/07/2026;Buenos Aires;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 19.400,00
+10095;17/07/2026;Buenos Aires;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 67.400,00
+10096;17/07/2026;CABA;Instagram;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 67.400,00
+10097;18/07/2026;Chubut;Instagram;Gorra bordada;Indumentaria;4;$ 16.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 73.000,00
+10098;18/07/2026;Buenos Aires;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 56.400,00
+10099;18/07/2026;Buenos Aires;Instagram;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 20.400,00
+10100;19/07/2026;Tucumán;Web propia;Taza cerámica;Bazar;2;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 32.900,00
+10101;19/07/2026;CABA;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 69.900,00
+10102;20/07/2026;CABA;Web propia;Yerbera y azucarera;Matería;2;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 38.500,00
+10103;21/07/2026;Córdoba;Mercado Libre;Gorra bordada;Indumentaria;3;$ 16.900,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 58.600,00
+10104;21/07/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 18.500,00
+10105;21/07/2026;Córdoba;Instagram;Remera algodón;Indumentaria;1;$ 21.000,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 26.400,00
+10106;23/07/2026;Tucumán;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 21.200,00
+10107;23/07/2026;Córdoba;Web propia;Remera algodón;Indumentaria;3;$ 21.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Cancelado;$ 68.400,00
+10108;23/07/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 43.900,00
+10109;23/07/2026;Córdoba;Mercado Libre;Yerbera y azucarera;Matería;1;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 22.700,00
+10110;25/07/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 32.800,00
+10111;25/07/2026;Santa Fe;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 48.900,00
+10112;26/07/2026;CABA;Web propia;Yerbera y azucarera;Matería;3;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 54.300,00
+10113;26/07/2026;CABA;Web propia;Termo 1 L;Matería;2;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 124.000,00
+10114;26/07/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 46.400,00
+10115;28/07/2026;Santa Fe;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 43.900,00
+10116;28/07/2026;CABA;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Devuelto;$ 26.400,00
+10117;28/07/2026;Entre Ríos;Instagram;Taza cerámica;Bazar;2;$ 12.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 30.400,00
+10118;28/07/2026;CABA;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Cancelado;$ 28.900,00
+10119;28/07/2026;Córdoba;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 69.900,00
+10120;29/07/2026;Santa Fe;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 19.400,00
+10121;29/07/2026;Mendoza;Mercado Libre;Set de vasos x6;Bazar;3;$ 33.900,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 1.086.000,00
+10122;30/07/2026;CABA;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 27.900,00
+10123;31/07/2026;Entre Ríos;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 46.400,00
+10124;31/07/2026;Buenos Aires;Instagram;Yerbera y azucarera;Matería;1;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 22.700,00
+10125;31/07/2026;Santa Fe;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 56.700,00
+10126;31/07/2026;CABA;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 26.400,00
+10127;01/08/2026;Córdoba;Instagram;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10128;01/08/2026;CABA;Web propia;Set de vasos x6;Bazar;1;$ 33.900,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 41.800,00
+10129;01/08/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Cancelado;$ 32.800,00
+10130;02/08/2026;Santa Fe;Mercado Libre;Tabla de asado;Bazar;3;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 128.400,00
+10131;02/08/2026;Santa Fe;Web propia;Taza cerámica;Bazar;4;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 56.900,00
+10132;03/08/2026;CABA;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 55.400,00
+10133;03/08/2026;Neuquén;Web propia;Taza cerámica;Bazar;2;$ 12.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 32.900,00
+10134;04/08/2026;Santa Fe;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 20.400,00
+10135;04/08/2026;Santa Fe;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 56.400,00
+10136;04/08/2026;Tucumán;Web propia;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10137;05/08/2026;Tucumán;Instagram;Tabla de asado;Bazar;2;$ 41.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 88.900,00
+10138;06/08/2026;Santa Fe;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 25.400,00
+10139;06/08/2026;Buenos Aires;Instagram;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 19.400,00
+10140;07/08/2026;Buenos Aires;Instagram;Buzo frisa;Indumentaria;3;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 152.400,00
+10141;08/08/2026;Salta;Instagram;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 55.200,00
+10142;08/08/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Cancelado;$ 18.500,00
+10143;09/08/2026;Córdoba;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 48.900,00
+10144;09/08/2026;Santa Fe;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 26.400,00
+10145;09/08/2026;Chubut;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 22.300,00
+10146;09/08/2026;Entre Ríos;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 68.900,00
+10147;10/08/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 49.800,00
+10148;10/08/2026;CABA;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;3;Cancelado;$ 18.500,00
+10149;11/08/2026;Entre Ríos;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 103.900,00
+10150;11/08/2026;Mendoza;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 27.900,00
+10151;11/08/2026;Salta;Instagram;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10152;11/08/2026;Neuquén;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 47.900,00
+10153;12/08/2026;Santa Fe;Mercado Libre;Taza cerámica;Bazar;2;$ 12.500,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 30.400,00
+10154;14/08/2026;Tucumán;Web propia;Set de vasos x6;Bazar;1;$ 33.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 41.800,00
+10155;16/08/2026;Mendoza;Web propia;Yerbera y azucarera;Matería;2;$ 15.800,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 39.500,00
+10156;16/08/2026;Buenos Aires;Instagram;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 44.900,00
+10157;16/08/2026;Santa Fe;Mercado Libre;Tabla de asado;Bazar;2;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 87.400,00
+10158;16/08/2026;Entre Ríos;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 26.400,00
+10159;16/08/2026;Córdoba;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 19.400,00
+10160;19/08/2026;Buenos Aires;Web propia;Taza cerámica;Bazar;2;$ 12.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 32.900,00
+10161;19/08/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 56.400,00
+10162;19/08/2026;CABA;Web propia;Gorra bordada;Indumentaria;3;$ 16.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 56.100,00
+10163;19/08/2026;Buenos Aires;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 12.500,00
+10164;20/08/2026;CABA;Instagram;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 30.300,00
+10165;20/08/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 62.000,00
+10166;20/08/2026;Córdoba;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 22.300,00
+10167;22/08/2026;Santa Fe;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Transferencia;1;Cancelado;$ 26.400,00
+10168;23/08/2026;Buenos Aires;Instagram;Bombilla de alpaca;Matería;3;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 82.600,00
+10169;24/08/2026;Buenos Aires;Instagram;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 47.900,00
+10170;24/08/2026;Neuquén;Instagram;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 28.900,00
+10171;26/08/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;2;$ 41.000,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 82.000,00
+10172;27/08/2026;CABA;Instagram;Remera algodón;Indumentaria;4;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 90.900,00
+10173;28/08/2026;Buenos Aires;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 27.900,00
+10174;29/08/2026;Mendoza;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 17.900,00
+10175;30/08/2026;CABA;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 41.000,00
+10176;30/08/2026;Córdoba;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 31.800,00
+10177;30/08/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;Retiro en local;$ 0,00;Mercado Pago;3;Cancelado;$ 97.000,00
+10178;30/08/2026;Córdoba;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 67.400,00
+10179;31/08/2026;CABA;Web propia;Bombilla de alpaca;Matería;2;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 57.700,00
+10180;31/08/2026;Neuquén;Web propia;Buzo frisa;Indumentaria;3;$ 48.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 153.400,00
+10181;01/09/2026;Córdoba;Mercado Libre;Taza cerámica;Bazar;2;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 32.900,00
+10182;01/09/2026;Buenos Aires;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 24.800,00
+10183;01/09/2026;CABA;Web propia;Remera algodón;Indumentaria;3;$ 21.000,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 63.000,00
+10184;02/09/2026;Mendoza;Web propia;Bombilla de alpaca;Matería;4;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 105.000,00
+10185;02/09/2026;Tucumán;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 103.900,00
+10186;02/09/2026;Córdoba;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 56.700,00
+10187;03/09/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 27.900,00
+10188;03/09/2026;CABA;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 12.500,00
+10189;04/09/2026;Mendoza;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Transferencia;1;Cancelado;$ 25.400,00
+10190;05/09/2026;CABA;Web propia;Mate de calabaza;Matería;3;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 63.400,00
+10191;05/09/2026;Buenos Aires;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 27.900,00
+10192;05/09/2026;CABA;Mercado Libre;Taza cerámica;Bazar;4;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 56.900,00
+10193;06/09/2026;Mendoza;Instagram;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 67.400,00
+10194;07/09/2026;Entre Ríos;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 47.900,00
+10195;07/09/2026;Mendoza;Mercado Libre;Yerbera y azucarera;Matería;3;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 54.300,00
+10196;07/09/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;2;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 129.400,00
+10197;08/09/2026;CABA;Web propia;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 55.200,00
+10198;08/09/2026;CABA;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 23.900,00
+10199;08/09/2026;Salta;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 30.300,00
+10200;08/09/2026;CABA;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 55.400,00
+10201;09/09/2026;;Web propia;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;6;Cancelado;$ 130.900,00
+10202;10/09/2026;Córdoba;Mercado Libre;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 130.900,00
+10203;10/09/2026;Buenos Aires;Mercado Libre;Remera algodón;Indumentaria;4;$ 21.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 91.900,00
+10204;11/09/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 18.500,00
+10205;11/09/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;3;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 60.900,00
+10206;12/09/2026;Tucumán;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 23.900,00
+10207;12/09/2026;CABA;Mercado Libre;Remera algodón;Indumentaria;2;$ 21.000,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 42.000,00
+10208;12/09/2026;Santa Fe;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 46.400,00
+10209;13/09/2026;CABA;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 41.000,00
+10210;14/09/2026;CABA;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Transferencia;1;Cancelado;$ 24.800,00
+10211;15/09/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 18.500,00
+10212;15/09/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 27.900,00
+10213;17/09/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 28.900,00
+10214;17/09/2026;Entre Ríos;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Devuelto;$ 69.900,00
+10215;17/09/2026;Mendoza;Mercado Libre;Taza cerámica;Bazar;3;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 44.400,00
+10216;18/09/2026;Salta;Web propia;Termo 1 L;Matería;2;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 129.400,00
+10217;18/09/2026;Santa Fe;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Cancelado;$ 103.900,00
+10218;19/09/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;2;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 124.000,00
+10219;21/09/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 43.900,00
+10220;21/09/2026;Córdoba;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Devuelto;$ 67.400,00
+10221;21/09/2026;CABA;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 20.400,00
+10222;22/09/2026;Córdoba;Web propia;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 44.900,00
+10223;24/09/2026;CABA;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 25.400,00
+10224;24/09/2026;Buenos Aires;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 48.900,00
+10225;24/09/2026;Santa Fe;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;6;Devuelto;$ 68.900,00
+10226;24/09/2026;CABA;Instagram;Gorra bordada;Indumentaria;3;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 58.600,00
+10227;24/09/2026;Buenos Aires;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 28.900,00
+10228;25/09/2026;Tucumán;Instagram;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 28.900,00
+10229;25/09/2026;Mendoza;Web propia;Yerbera y azucarera;Matería;4;$ 15.800,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 71.100,00
+10230;26/09/2026;Santa Fe;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 48.900,00
+10231;26/09/2026;Chubut;Mercado Libre;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 130.900,00
+10232;27/09/2026;Buenos Aires;Mercado Libre;Set de vasos x6;Bazar;2;$ 33.900,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 67.800,00
+10233;27/09/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Transferencia;1;Cancelado;$ 25.400,00
+10234;27/09/2026;Salta;Mercado Libre;Termo 1 L;Matería;4;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 254.900,00
+10235;27/09/2026;Córdoba;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 104.900,00
+10236;28/09/2026;CABA;Instagram;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 47.900,00
+10237;29/09/2026;Entre Ríos;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 22.300,00
+10238;30/09/2026;CABA;Web propia;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 43.900,00
+10239;30/09/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;2;$ 41.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 82.000,00
+10240;30/09/2026;Entre Ríos;Instagram;Taza cerámica;Bazar;2;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 31.900,00
+10241;03/10/2026;Córdoba;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 17.900,00
+10242;03/10/2026;CABA;Instagram;Remera algodón;Indumentaria;3;$ 21.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 68.400,00
+10243;03/10/2026;Entre Ríos;Instagram;Yerbera y azucarera;Matería;1;$ 15.800,00;Andreani;$ 7.900,00;Mercado Pago;6;Cancelado;$ 23.700,00
+10244;03/10/2026;CABA;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 41.000,00
+10245;04/10/2026;Entre Ríos;Mercado Libre;Buzo frisa;Indumentaria;2;$ 48.500,00;OCA;$ 6.900,00;Transferencia;1;Cancelado;$ 103.900,00
+10246;04/10/2026;Tucumán;Mercado Libre;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 28.900,00
+10247;04/10/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Devuelto;$ 67.400,00
+10248;05/10/2026;CABA;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Transferencia;1;Devuelto;$ 47.900,00
+10249;06/10/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 47.900,00
+10250;07/10/2026;Santa Fe;Mercado Libre;Set de vasos x6;Bazar;2;$ 33.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 73.200,00
+10251;07/10/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 25.400,00
+10251;07/10/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 25.400,00
+10252;07/10/2026;Buenos Aires;Web propia;Gorra bordada;Indumentaria;4;$ 16.900,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 67.600,00
+10253;07/10/2026;Entre Ríos;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Efectivo;1;Cancelado;$ 26.400,00
+10254;07/10/2026;Tucumán;Web propia;Taza cerámica;Bazar;4;$ 12.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Cancelado;$ 55.400,00
+10255;08/10/2026;Tucumán;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 25.400,00
+10256;08/10/2026;Tucumán;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 19.400,00
+10257;08/10/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 23.900,00
+10258;09/10/2026;Buenos Aires;Instagram;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 27.900,00
+10259;10/10/2026;CABA;Web propia;Set de vasos x6;Bazar;1;$ 33.900,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 40.800,00
+10260;10/10/2026;CABA;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 19.400,00
+10261;12/10/2026;Buenos Aires;Instagram;Yerbera y azucarera;Matería;1;$ 15.800,00;Retiro en local;$ 0,00;Mercado Pago;1;Cancelado;$ 15.800,00
+10262;13/10/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10263;14/10/2026;Córdoba;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 23.900,00
+10264;15/10/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 62.000,00
+10265;15/10/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;3;Devuelto;$ 103.900,00
+10266;15/10/2026;Córdoba;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 19.400,00
+10267;16/10/2026;CABA;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 26.400,00
+10268;16/10/2026;Buenos Aires;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 25.400,00
+10269;17/10/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;2;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 102.400,00
+10270;17/10/2026;Córdoba;Instagram;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 21.200,00
+10271;17/10/2026;CABA;Mercado Libre;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Devuelto;$ 21.200,00
+10272;18/10/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 18.500,00
+10273;18/10/2026;Buenos Aires;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 24.800,00
+10274;18/10/2026;Córdoba;Mercado Libre;Buzo frisa;Indumentaria;2;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 103.900,00
+10275;18/10/2026;Córdoba;Instagram;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;6;Devuelto;$ 44.900,00
+10276;18/10/2026;CABA;Mercado Libre;Set de vasos x6;Bazar;1;$ 33.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 41.800,00
+10277;19/10/2026;CABA;Instagram;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10278;19/10/2026;CABA;Instagram;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 23.800,00
+10279;19/10/2026;Buenos Aires;Web propia;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 130.900,00
+10280;19/10/2026;Santa Fe;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 23.900,00
+10281;20/10/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 23.900,00
+10282;21/10/2026;Mendoza;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 69.900,00
+10283;21/10/2026;CABA;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Transferencia;1;Cancelado;$ 24.800,00
+10284;22/10/2026;CABA;Web propia;Buzo frisa;Indumentaria;3;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Cancelado;$ 150.900,00
+10285;22/10/2026;Entre Ríos;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 55.400,00
+10286;22/10/2026;Córdoba;Mercado Libre;Bombilla de alpaca;Matería;3;$ 24.900,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 80.100,00
+10287;23/10/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;2;$ 41.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 88.900,00
+10288;24/10/2026;CABA;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 26.400,00
+10289;24/10/2026;CABA;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 16.900,00
+10290;24/10/2026;Chubut;Mercado Libre;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 21.200,00
+10291;25/10/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Cancelado;$ 18.500,00
+10292;25/10/2026;Buenos Aires;Instagram;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 44.900,00
+10293;25/10/2026;Entre Ríos;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 56.400,00
+10294;26/10/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 23.900,00
+10295;26/10/2026;Mendoza;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 55.400,00
+10296;26/10/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;3;$ 21.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 68.400,00
+10297;27/10/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;Correo Argentino;$ 5.400,00;Efectivo;1;Cancelado;$ 42.400,00
+10298;27/10/2026;Buenos Aires;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 18.500,00
+10299;27/10/2026;Córdoba;Instagram;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 43.900,00
+10300;28/10/2026;Entre Ríos;Web propia;Mate de calabaza;Matería;3;$ 18.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 63.400,00
+10301;28/10/2026;Buenos Aires;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;6;Cancelado;$ 24.900,00
+10302;29/10/2026;Tucumán;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 48.900,00
+10303;29/10/2026;CABA;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 53.900,00
+10304;29/10/2026;CABA;Web propia;Remera algodón;Indumentaria;3;$ 21.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 63.000,00
+10305;29/10/2026;Santa Fe;Instagram;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 25.400,00
+10306;29/10/2026;Buenos Aires;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 21.200,00
+10307;29/10/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 27.900,00
+10308;30/10/2026;Santa Fe;Web propia;Taza cerámica;Bazar;2;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 31.900,00
+10309;30/10/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Devuelto;$ 69.900,00
+10310;31/10/2026;Santa Fe;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 43.900,00
+10311;31/10/2026;;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 15.800,00
+10312;31/10/2026;Buenos Aires;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 24.900,00
+10313;01/11/2026;Entre Ríos;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 21.200,00
+10314;01/11/2026;CABA;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 69.900,00
+10315;01/11/2026;Buenos Aires;Web propia;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10316;02/11/2026;Mendoza;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 28.900,00
+10317;02/11/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 23.900,00
+10318;02/11/2026;Buenos Aires;Instagram;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Devuelto;$ 55.400,00
+10319;03/11/2026;Córdoba;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10320;03/11/2026;Santa Fe;Web propia;Bombilla de alpaca;Matería;2;$ 24.900,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 56.700,00
+10321;03/11/2026;Entre Ríos;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Transferencia;1;Cancelado;$ 27.900,00
+10322;03/11/2026;Entre Ríos;Web propia;Buzo frisa;Indumentaria;3;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 152.400,00
+10323;03/11/2026;Salta;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 28.900,00
+10324;03/11/2026;Buenos Aires;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 15.800,00
+10325;04/11/2026;CABA;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 22.300,00
+10326;04/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 55.200,00
+10327;04/11/2026;Entre Ríos;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 55.400,00
+10328;05/11/2026;Santa Fe;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 32.800,00
+10329;05/11/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 27.900,00
+10330;05/11/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;2;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 131.900,00
+10331;05/11/2026;Buenos Aires;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 32.800,00
+10332;05/11/2026;CABA;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 12.500,00
+10333;05/11/2026;Santa Fe;Instagram;Set de vasos x6;Bazar;1;$ 33.900,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 39.300,00
+10334;06/11/2026;Córdoba;Web propia;Set de vasos x6;Bazar;1;$ 33.900,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 40.800,00
+10335;06/11/2026;Buenos Aires;Web propia;Set de vasos x6;Bazar;1;$ 33.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 41.800,00
+10336;06/11/2026;CABA;Web propia;Remera algodón;Indumentaria;2;$ 21.000,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 49.900,00
+10337;07/11/2026;CABA;Web propia;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 130.900,00
+10338;07/11/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 67.400,00
+10339;07/11/2026;Buenos Aires;Web propia;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 44.900,00
+10340;08/11/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Transferencia;1;Entregado;$ 62.000,00
+10341;08/11/2026;CABA;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 47.900,00
+10342;09/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 32.800,00
+10343;09/11/2026;Santa Fe;Instagram;Remera algodón;Indumentaria;3;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 70.900,00
+10344;09/11/2026;Salta;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 23.800,00
+10345;09/11/2026;CABA;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 27.900,00
+10346;09/11/2026;Córdoba;Web propia;Termo 1 L;Matería;2;$ 62.000,00;OCA;$ 6.900,00;Efectivo;1;Entregado;$ 130.900,00
+10347;09/11/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10348;10/11/2026;Buenos Aires;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 23.700,00
+10349;10/11/2026;Buenos Aires;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 24.800,00
+10350;11/11/2026;Tucumán;Mercado Libre;Set de vasos x6;Bazar;2;$ 33.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 73.200,00
+10351;11/11/2026;CABA;Web propia;Mate de calabaza;Matería;3;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Cancelado;$ 55.500,00
+10352;11/11/2026;CABA;Web propia;Gorra bordada;Indumentaria;2;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 41.700,00
+10353;11/11/2026;Buenos Aires;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 19.400,00
+10354;11/11/2026;Córdoba;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10355;12/11/2026;Neuquén;Instagram;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Cancelado;$ 56.400,00
+10356;12/11/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;1;$ 21.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 27.900,00
+10357;12/11/2026;Mendoza;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 55.200,00
+10358;13/11/2026;CABA;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 19.400,00
+10359;13/11/2026;Mendoza;Web propia;Yerbera y azucarera;Matería;2;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 38.500,00
+10360;13/11/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 56.400,00
+10361;13/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 55.200,00
+10362;13/11/2026;Córdoba;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 31.800,00
+10363;13/11/2026;Neuquén;Mercado Libre;Gorra bordada;Indumentaria;2;$ 16.900,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 41.700,00
+10364;14/11/2026;Buenos Aires;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 48.900,00
+10365;14/11/2026;Salta;Instagram;Termo 1 L;Matería;1;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 68.900,00
+10366;14/11/2026;Córdoba;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 42.400,00
+10367;14/11/2026;Córdoba;Web propia;Remera algodón;Indumentaria;2;$ 21.000,00;Andreani;$ 7.900,00;Mercado Pago;3;Cancelado;$ 49.900,00
+10368;15/11/2026;Tucumán;Web propia;Bombilla de alpaca;Matería;3;$ 24.900,00;Andreani;$ 7.900,00;Transferencia;1;Cancelado;$ 82.600,00
+10369;15/11/2026;Tucumán;Mercado Libre;Tabla de asado;Bazar;1;$ 41.000,00;OCA;$ 6.900,00;Transferencia;1;Devuelto;$ 47.900,00
+10370;15/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 55.200,00
+10371;15/11/2026;Entre Ríos;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 55.200,00
+10372;16/11/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 44.900,00
+10373;17/11/2026;Buenos Aires;Instagram;Mate de calabaza;Matería;2;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 44.900,00
+10374;17/11/2026;Buenos Aires;Instagram;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 67.400,00
+10375;17/11/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;1;$ 41.000,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 41.000,00
+10376;17/11/2026;Santa Fe;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 53.900,00
+10377;17/11/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 26.400,00
+10378;18/11/2026;CABA;Web propia;Taza cerámica;Bazar;3;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 45.400,00
+10379;19/11/2026;Buenos Aires;Instagram;Taza cerámica;Bazar;4;$ 12.500,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 55.400,00
+10380;19/11/2026;Neuquén;Mercado Libre;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 55.400,00
+10381;19/11/2026;Buenos Aires;Mercado Libre;Tabla de asado;Bazar;4;$ 41.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 170.900,00
+10382;19/11/2026;Buenos Aires;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 55.400,00
+10383;20/11/2026;Chubut;Instagram;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 20.400,00
+10384;20/11/2026;Mendoza;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 69.900,00
+10385;20/11/2026;CABA;Instagram;Taza cerámica;Bazar;2;$ 12.500,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 25.000,00
+10386;21/11/2026;CABA;Web propia;Set de vasos x6;Bazar;1;$ 33.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 39.300,00
+10387;21/11/2026;Santa Fe;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 22.300,00
+10388;21/11/2026;CABA;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 32.800,00
+10389;21/11/2026;CABA;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 22.300,00
+10390;21/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 32.800,00
+10391;22/11/2026;Córdoba;Mercado Libre;Taza cerámica;Bazar;1;$ 12.500,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 19.400,00
+10392;22/11/2026;CABA;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 26.400,00
+10393;22/11/2026;CABA;Web propia;Buzo frisa;Indumentaria;1;$ 48.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 53.900,00
+10394;22/11/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 67.400,00
+10395;23/11/2026;Buenos Aires;Instagram;Bombilla de alpaca;Matería;3;$ 24.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 82.600,00
+10396;23/11/2026;Santa Fe;Instagram;Gorra bordada;Indumentaria;1;$ 16.900,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 24.800,00
+10397;23/11/2026;Buenos Aires;Web propia;Remera algodón;Indumentaria;3;$ 21.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Cancelado;$ 68.400,00
+10398;23/11/2026;Buenos Aires;Web propia;Termo 1 L;Matería;4;$ 62.000,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 254.900,00
+10399;24/11/2026;CABA;Web propia;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;6;Entregado;$ 20.400,00
+10400;24/11/2026;CABA;Web propia;Mate de calabaza;Matería;3;$ 18.500,00;Correo Argentino;$ 5.400,00;Mercado Pago;3;Entregado;$ 60.900,00
+10401;24/11/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;3;$ 18.500,00;Retiro en local;$ 0,00;Efectivo;1;Devuelto;$ 55.500,00
+10402;25/11/2026;CABA;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Cancelado;$ 69.900,00
+10403;25/11/2026;Entre Ríos;Web propia;Mate de calabaza;Matería;1;$ 18.500,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 25.400,00
+10404;25/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 31.800,00
+10405;25/11/2026;CABA;Web propia;Bombilla de alpaca;Matería;1;$ 24.900,00;Retiro en local;$ 0,00;Efectivo;1;Entregado;$ 24.900,00
+10406;25/11/2026;Buenos Aires;Web propia;Yerbera y azucarera;Matería;1;$ 15.800,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 23.700,00
+10407;25/11/2026;Buenos Aires;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 62.000,00
+10408;26/11/2026;Tucumán;Web propia;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 23.800,00
+10409;26/11/2026;Santa Fe;Web propia;Bombilla de alpaca;Matería;3;$ 24.900,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 82.600,00
+10410;26/11/2026;Buenos Aires;Mercado Libre;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 62.000,00
+10411;26/11/2026;Santa Fe;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 67.400,00
+10412;26/11/2026;Santa Fe;Web propia;Gorra bordada;Indumentaria;2;$ 16.900,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 39.200,00
+10413;26/11/2026;Buenos Aires;Web propia;Tabla de asado;Bazar;4;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;6;Entregado;$ 169.400,00
+10414;26/11/2026;Santa Fe;Instagram;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Mercado Pago;3;Entregado;$ 48.900,00
+10415;27/11/2026;CABA;Web propia;Gorra bordada;Indumentaria;3;$ 16.900,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 50.700,00
+10416;27/11/2026;CABA;Mercado Libre;Bombilla de alpaca;Matería;2;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 49.800,00
+10417;27/11/2026;Buenos Aires;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 67.400,00
+10418;27/11/2026;Chubut;Instagram;Remera algodón;Indumentaria;1;$ 21.000,00;Correo Argentino;$ 5.400,00;Efectivo;1;Entregado;$ 26.400,00
+10419;27/11/2026;Salta;Instagram;Taza cerámica;Bazar;1;$ 12.500,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 20.400,00
+10420;28/11/2026;Buenos Aires;Instagram;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Mercado Pago;6;Entregado;$ 23.800,00
+10421;28/11/2026;Buenos Aires;Instagram;Yerbera y azucarera;Matería;4;$ 15.800,00;Andreani;$ 7.900,00;Transferencia;1;Entregado;$ 71.100,00
+10422;28/11/2026;Buenos Aires;Web propia;Termo 1 L;Matería;3;$ 62.000,00;OCA;$ 6.900,00;Mercado Pago;3;Entregado;$ 192.900,00
+10423;28/11/2026;Entre Ríos;Mercado Libre;Gorra bordada;Indumentaria;1;$ 16.900,00;OCA;$ 6.900,00;Transferencia;1;Entregado;$ 23.800,00
+10424;29/11/2026;Córdoba;Web propia;Set de vasos x6;Bazar;2;$ 33.900,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 74.700,00
+10425;29/11/2026;Buenos Aires;Mercado Libre;Bombilla de alpaca;Matería;1;$ 24.900,00;Retiro en local;$ 0,00;Mercado Pago;3;Entregado;$ 24.900,00
+10426;29/11/2026;Mendoza;Instagram;Tabla de asado;Bazar;1;$ 41.000,00;Andreani;$ 7.900,00;Mercado Pago;1;Entregado;$ 48.900,00
+10427;29/11/2026;CABA;Instagram;Tabla de asado;Bazar;1;$ 41.000,00;Correo Argentino;$ 5.400,00;Mercado Pago;1;Entregado;$ 46.400,00
+10428;29/11/2026;Buenos Aires;Mercado Libre;Yerbera y azucarera;Matería;2;$ 15.800,00;OCA;$ 6.900,00;Mercado Pago;1;Entregado;$ 38.500,00
+10429;30/11/2026;Buenos Aires;Mercado Libre;Mate de calabaza;Matería;1;$ 18.500,00;Retiro en local;$ 0,00;Mercado Pago;6;Entregado;$ 18.500,00
+10430;30/11/2026;Buenos Aires;Instagram;Buzo frisa;Indumentaria;1;$ 48.500,00;Andreani;$ 7.900,00;Efectivo;1;Entregado;$ 56.400,00
+10431;30/11/2026;Salta;Mercado Libre;Remera algodón;Indumentaria;4;$ 21.000,00;Correo Argentino;$ 5.400,00;Transferencia;1;Entregado;$ 89.400,00
+10432;30/11/2026;CABA;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 62.000,00
+10433;15/03/2027;CABA;Web propia;Termo 1 L;Matería;1;$ 62.000,00;Retiro en local;$ 0,00;Mercado Pago;1;Entregado;$ 62.000,00

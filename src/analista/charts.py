@@ -117,8 +117,6 @@ def render_png(spec: ChartSpec, query: dict, path: str | Path) -> Path:
 
     matplotlib.use("Agg")  # sin ventana: corre en servidores y tests
     import matplotlib.pyplot as plt
-    from matplotlib.ticker import FuncFormatter
-
     xi, yi = query["columns"].index(spec.x), query["columns"].index(spec.y)
     pairs = [(r[xi], r[yi]) for r in query["rows"] if r[yi] is not None]
     path = Path(path)
@@ -135,7 +133,7 @@ def render_png(spec: ChartSpec, query: dict, path: str | Path) -> Path:
         ax.set_yticks(positions, labels)
         ax.axvline(0, color=BASELINE, linewidth=1, zorder=3)
         ax.xaxis.grid(True, color=GRID, linewidth=1, zorder=0)
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: fmt_compact(v)))
+        _compact_axis(ax.xaxis)
         span = (max(values + [0]) - min(values + [0])) or 1
         for pos, v in zip(positions, values):
             ax.text(v + (0.01 * span if v >= 0 else -0.01 * span), pos, fmt_number(v, decimals),
@@ -158,7 +156,7 @@ def render_png(spec: ChartSpec, query: dict, path: str | Path) -> Path:
         ax.annotate(fmt_number(values[-1], decimals), (xs[-1], values[-1]), xytext=(6, 0), textcoords="offset points",
                     va="center", color=INK, fontsize=9)
         ax.yaxis.grid(True, color=GRID, linewidth=1, zorder=0)
-        ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: fmt_compact(v)))
+        _compact_axis(ax.yaxis)
         if min(values) < 0 < max(values):
             ax.axhline(0, color=BASELINE, linewidth=1)
         ax.tick_params(length=0, colors=INK_SECONDARY)
@@ -195,29 +193,50 @@ _MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct",
 
 
 def _date_axis(ax, xs) -> None:
-    """Marcas del eje según la granularidad de los datos: meses → "ene 2026"; años → "2026";
-    días → "05 ene". Sin esto matplotlib pone marcas semanales en datos mensuales."""
+    """Marcas del eje según la granularidad de los datos: meses → "ene" (con el año abajo en
+    la primera marca y cuando cambia); años → "2026"; días → "05 ene". Sin esto matplotlib
+    pone marcas semanales en datos mensuales; y "ene 2025" en las 12 marcas se superponía."""
     monthly = all(d.day == 1 for d in xs)
     yearly = monthly and all(d.month == 1 for d in xs)
-    if yearly:
-        labels = [str(d.year) for d in xs]
-    elif monthly:
-        labels = [f"{_MONTHS[d.month - 1]} {d.year}" for d in xs]
-    else:
-        labels = [f"{d.day:02d} {_MONTHS[d.month - 1]}" for d in xs]
     step = max(1, math.ceil(len(xs) / 12))  # como máximo ~12 marcas
     ticks = list(xs)[::step]
-    ax.set_xticks(ticks, labels[::step])
+    if yearly:
+        labels = [str(d.year) for d in ticks]
+    elif monthly:
+        labels, year = [], None
+        for d in ticks:
+            labels.append(_MONTHS[d.month - 1] + (f"\n{d.year}" if d.year != year else ""))
+            year = d.year
+    else:
+        labels = [f"{d.day:02d} {_MONTHS[d.month - 1]}" for d in ticks]
+    ax.set_xticks(ticks, labels)
 
 
-def fmt_compact(v: float) -> str:
-    """Para ejes: 0 · 5.000 · 10 mil · 1,2 M."""
+def fmt_compact(v: float, step: float | None = None) -> str:
+    """Para ejes: 0 · 5.000 · 10 mil · 1,25 M.
+
+    `step`: distancia entre marcas del eje. Los decimales alcanzan para mostrarla: con marcas
+    cada 250 mil, 2,25 M no se muestra como "2,2 M" (caso real: dos marcas mal rotuladas)."""
     a = abs(v)
-    if a >= 1e6:
-        return fmt_number(round(v / 1e6, 1)) + " M"
-    if a >= 1e4:
-        return fmt_number(round(v / 1e3, 1)) + " mil"
-    return fmt_number(round(v, 2))
+    unit, suffix = (1e6, " M") if a >= 1e6 else (1e3, " mil") if a >= 1e4 else (1, "")
+    if step:
+        decimals = len(f"{step / unit:.6f}".rstrip("0").split(".")[1]) if step / unit % 1 else 0
+        return fmt_number(v / unit, min(decimals, 3)) + suffix
+    return fmt_number(round(v / unit, 2)) + suffix
+
+
+def _compact_axis(axis) -> None:
+    """Marcas "redondas" (1, 2, 5 × 10ⁿ) con los decimales que pide su separación."""
+    from matplotlib.ticker import FuncFormatter, MaxNLocator
+
+    axis.set_major_locator(MaxNLocator(nbins=6, steps=[1, 2, 5, 10]))
+
+    def label(v: float, _pos) -> str:
+        locs = list(axis.get_majorticklocs())
+        step = min((b - a for a, b in zip(locs, locs[1:]) if b > a), default=None)
+        return fmt_compact(v, step)
+
+    axis.set_major_formatter(FuncFormatter(label))
 
 
 def _shorten(text: str, n: int = 32) -> str:

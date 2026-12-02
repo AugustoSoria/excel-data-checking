@@ -65,7 +65,11 @@ def test_formato_argentino():
     assert fmt_number(15755.5, 2) == "15.755,50"
     assert fmt_number(-1500) == "-1.500"
     assert fmt_compact(20000) == "20 mil"
-    assert fmt_compact(1_250_000) == "1,2 M"
+    assert fmt_compact(1_250_000) == "1,25 M"  # antes "1,2 M": redondeaba mal
+    # Con la separación de las marcas: los decimales justos para que ninguna se repita.
+    assert [fmt_compact(v, 250_000) for v in (2_000_000, 2_250_000)] == ["2,00 M", "2,25 M"]
+    assert [fmt_compact(v, 500_000) for v in (2_000_000, 2_500_000)] == ["2,0 M", "2,5 M"]
+    assert fmt_compact(3_000_000, 1_000_000) == "3 M"
     assert fmt_compact(500) == "500"
 
 
@@ -196,3 +200,11 @@ def test_grafico_que_falla_no_impide_guardar(gastos, tmp_path, monkeypatch):
     assert "falló matplotlib" in saved.errors[0]
     assert "No se pudo generar el gráfico «T»" in saved.markdown.read_text(encoding="utf-8")
     assert saved.pdf is not None
+
+
+def test_pdf_con_codigo_en_negrita_y_cursiva(tmp_path):
+    # Caso real: "**`q7`**" en un informe hacía fallar el PDF entero (faltaba la mono en negrita).
+    from analista.pdf import markdown_to_pdf
+    out = tmp_path / "informe.pdf"
+    markdown_to_pdf("# T\n\nVer **`q7`**, *`q8`* y ***`q9`***.\n", tmp_path, out)
+    assert out.stat().st_size > 1000
