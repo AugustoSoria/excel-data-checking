@@ -158,7 +158,7 @@ function UploadZone({ info, loading, onFile }: { info: Info | null; loading: boo
       {loading ? <Loader2 className="size-4 animate-spin text-analyst" /> : <Upload className="size-4 text-ink-3" />}
       <div>
         <div className="text-[13px] font-medium text-ink">Subí un CSV o Excel</div>
-        <div className="text-[11px] text-ink-3">Hasta {info?.max_mb ?? 10} MB</div>
+        <div className="text-[11px] text-ink-3">Hasta {info?.max_mb ?? 2} MB</div>
       </div>
       <input
         ref={input}

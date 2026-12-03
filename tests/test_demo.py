@@ -74,8 +74,27 @@ def test_validacion_de_archivos():
     assert service.validate_upload("datos.XLSX", 1000) is None
     assert "xls" in service.validate_upload("viejo.xls", 1000)
     assert service.validate_upload("script.py", 1000) is not None
-    assert "10 MB" in service.validate_upload("grande.csv", 11 * 1024 * 1024)
+    assert "2 MB" in service.validate_upload("grande.csv", 2 * 1024 * 1024 + 1)
     assert service.validate_upload("vacio.csv", 0) is not None
+
+
+def test_excel_que_descomprime_demasiado():
+    """Un .xlsx es un zip: uno muy repetitivo entra en el límite de MB pero ocupa mucho al abrirlo."""
+    import io
+    import zipfile
+
+    def xlsx(sheet_mb: int) -> bytes:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("xl/worksheets/sheet1.xml", b"<c><v>1</v></c>" * (sheet_mb * 1024 * 1024 // 15))
+        return buf.getvalue()
+
+    chico = xlsx(1)
+    assert service.validate_upload("datos.xlsx", len(chico), chico) is None
+    grande = xlsx(service.MAX_EXCEL_UNPACKED_MB + 10)
+    assert len(grande) < service.MAX_UPLOAD_MB * 1024 * 1024
+    assert "descomprimirlo" in service.validate_upload("datos.xlsx", len(grande), grande)
+    assert "válido" in service.validate_upload("datos.xlsx", 3, b"abc")
 
 
 def test_cada_sesion_tiene_su_carpeta_y_se_borran_las_viejas(tmp_path):

@@ -39,7 +39,7 @@ el Critic rechaza una respuesta. Los eventos salen de un callback de LangChain
 
 Es una app de una sola pantalla: a la izquierda, los datos y las corridas grabadas; al centro,
 la conversación.
-- **Tus datos**: un archivo de prueba o uno propio (CSV o .xlsx, hasta 10 MB) → pregunta → el
+- **Tus datos**: un archivo de prueba o uno propio (CSV o .xlsx, hasta 2 MB) → pregunta → el
   plan del Planner para aprobar o editar → los agentes en vivo → informe con gráficos y
   descarga en PDF o Markdown. Las preguntas sobre el mismo archivo quedan una debajo de la
   otra. Si Groq se corta a mitad de camino, se reintenta desde donde quedó.

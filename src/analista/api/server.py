@@ -228,9 +228,13 @@ def new_session() -> dict:
 async def load_data(sid: str, archivo: UploadFile | None = File(None), ejemplo: str | None = Form(None)) -> dict:
     s = _session(sid)
     if archivo is not None:
-        data = await archivo.read()
         name = archivo.filename or "datos.csv"
-        error = service.validate_upload(name, len(data))
+        # El tamaño se mira antes de leer: un archivo enorme no llega a cargarse en memoria.
+        error = service.validate_upload(name, archivo.size or 0)
+        if error:
+            raise HTTPException(400, error)
+        data = await archivo.read()
+        error = service.validate_upload(name, len(data), data)
         if error:
             raise HTTPException(400, error)
         key: tuple = ("up", name)

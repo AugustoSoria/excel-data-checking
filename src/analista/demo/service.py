@@ -10,9 +10,11 @@
 
 from __future__ import annotations
 
+import io
 import shutil
 import time
 import uuid
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -24,7 +26,9 @@ from ..checkpoints import open_checkpointer
 from ..ingest import IngestResult, ingest_file
 from ..sql_tool import SQLRunner
 
-MAX_UPLOAD_MB = 10
+MAX_UPLOAD_MB = 2
+MAX_EXCEL_UNPACKED_MB = 40
+DUCKDB_MEMORY_LIMIT = "128MB"
 SESSION_TTL_S = 2 * 3600
 ALLOWED_EXTENSIONS = {".csv", ".tsv", ".txt", ".xlsx", ".xlsm"}
 
@@ -39,7 +43,7 @@ STEP_LABELS = {
 }
 
 
-def validate_upload(name: str, size: int) -> str | None:
+def validate_upload(name: str, size: int, data: bytes | None = None) -> str | None:
     """Mensaje de error para el visitante, o None si el archivo se puede procesar."""
     ext = Path(name).suffix.lower()
     if ext == ".xls":
@@ -50,6 +54,15 @@ def validate_upload(name: str, size: int) -> str | None:
         return f"El archivo supera el máximo de {MAX_UPLOAD_MB} MB de la demo."
     if size == 0:
         return "El archivo está vacío."
+    if data is not None and ext in {".xlsx", ".xlsm"}:
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                unpacked = sum(i.file_size for i in z.infolist())
+        except zipfile.BadZipFile:
+            return "El archivo no es un Excel válido."
+        if unpacked > MAX_EXCEL_UNPACKED_MB * 1024 * 1024:
+            return (f"El Excel tiene demasiados datos para la demo (más de {MAX_EXCEL_UNPACKED_MB} MB "
+                    "al descomprimirlo).")
     return None
 
 
@@ -168,7 +181,7 @@ def ask(
     cfg = _with_callbacks(config, meter, progress)
     saver = open_checkpointer(ws.checkpoints)
     try:
-        with SQLRunner(ws.ingest.db_path) as runner:
+        with SQLRunner(ws.ingest.db_path, memory_limit=DUCKDB_MEMORY_LIMIT) as runner:
             result = run_pipeline(question, ws.ingest, runner, llm, llm_small, cfg,
                                   checkpointer=saver, approve_plan=approve_plan, thread_id=thread_id)
     finally:
@@ -193,7 +206,7 @@ def resume(
     cfg = _with_callbacks(config, meter, progress)
     saver = open_checkpointer(ws.checkpoints)
     try:
-        with SQLRunner(ws.ingest.db_path) as runner:
+        with SQLRunner(ws.ingest.db_path, memory_limit=DUCKDB_MEMORY_LIMIT) as runner:
             result = resume_pipeline(thread_id, ws.ingest, runner, llm, llm_small, saver, plan=plan, config=cfg)
     finally:
         saver.conn.close()

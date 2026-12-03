@@ -113,6 +113,9 @@ def test_archivo_invalido_y_sesion_inexistente(api):
     sid = client.post("/api/sesiones").json()["id"]
     r = client.post(f"/api/sesiones/{sid}/datos", files={"archivo": ("viejo.xls", b"x")})
     assert r.status_code == 400 and ".xls" in r.json()["detail"]
+    big = b"A;B\n" + b"1;2\n" * (service.MAX_UPLOAD_MB * 1024 * 1024 // 4)
+    r = client.post(f"/api/sesiones/{sid}/datos", files={"archivo": ("grande.csv", big)})
+    assert r.status_code == 400 and f"{service.MAX_UPLOAD_MB} MB" in r.json()["detail"]
     assert client.post("/api/sesiones/nada/datos", data={"ejemplo": "gastos"}).status_code == 404
 
 
