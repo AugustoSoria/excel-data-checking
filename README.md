@@ -68,6 +68,31 @@ sesiones y corridas viven en memoria: la API tiene que correr en un solo proceso
 worker de uvicorn). Los contadores de uso viven en el disco: si el hosting lo borra al
 reiniciar, vuelven a cero ese día.
 
+### Deploy
+
+El [Dockerfile](Dockerfile) compila la interfaz con Node y arma la API con uv: queda un solo
+servicio en el puerto 8000 (o el de `PORT`). Para probarlo local:
+
+```
+docker build -t analista .
+docker run --rm -p 8000:8000 --env-file .env analista
+```
+
+Entra en una instancia de 512 MB: medido en el contenedor, en reposo ocupa ~130 MB y con una
+pregunta con gráfico y PDF, ~200 MB. Los archivos subidos tienen un máximo de 2 MB (un Excel,
+además, de 40 MB descomprimido), y las subidas más grandes se cortan por el `Content-Length`
+antes de leerlas.
+
+En [Render](https://render.com) (plan gratuito): New → Web Service desde el repo de GitHub.
+Render detecta el Dockerfile; elegir la instancia **Free** y, en las opciones avanzadas, el
+health check en `/api/info`. El puerto no se configura: Render lo pasa en `PORT`. Variables:
+`GROQ_API_KEY` y `DEMO_SAL_IP`. Las keys de Langfuse no hacen falta: los links a las trazas
+públicas de los ejemplos ya están en su `meta.json`, y las preguntas de los visitantes no se
+trazan. Cada push a la rama elegida vuelve a desplegar.
+
+La instancia gratuita se duerme a los 15 minutos sin visitas y tarda alrededor de un minuto
+en despertar; el disco se borra en cada reinicio (los contadores de uso vuelven a cero).
+
 ## Resultados de la evaluación
 
 Corrida del 30/11/2026, sin caché, con `openai/gpt-oss-120b` (modelo principal) y

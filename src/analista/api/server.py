@@ -55,6 +55,33 @@ _FILE = re.compile(r"^[\w.-]+\.(png|pdf|md)$")
 app = FastAPI(title="Analista de datos multi-agente", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 
+class UploadSizeLimit:
+    """Corta las subidas grandes antes de leerlas: sin esto, Starlette guarda el cuerpo entero
+    (en memoria o en un temporal) antes de que la ruta pueda mirar el tamaño. Se exige
+    Content-Length, que los navegadores siempre mandan con un formulario."""
+
+    MARGIN = 64 * 1024  # los encabezados del multipart
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and scope["method"] == "POST" and scope["path"].endswith("/datos"):
+            length = dict(scope["headers"]).get(b"content-length")
+            limit = service.MAX_UPLOAD_MB * 1024 * 1024 + self.MARGIN
+            if length is None or not length.isdigit() or int(length) > limit:
+                from fastapi.responses import JSONResponse
+
+                status, detail = ((411, "Falta el tamaño del archivo (Content-Length).") if length is None
+                                  else (413, f"El archivo supera el máximo de {service.MAX_UPLOAD_MB} MB de la demo."))
+                await JSONResponse({"detail": detail}, status_code=status)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(UploadSizeLimit)
+
+
 # ---------------------------------------------------------------------------
 # Recursos compartidos
 # ---------------------------------------------------------------------------
