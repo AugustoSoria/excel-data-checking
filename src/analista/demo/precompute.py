@@ -1,10 +1,13 @@
 """Genera los informes precalculados de la demo (con trazas públicas en Langfuse).
 
-    uv run python -m analista.demo.precompute [--datasets gastos,ventas]
+    uv run python -m analista.demo.precompute [--datasets gastos,ventas] [--rehacer]
 
 Gasta tokens de Groq (unos 100.000 en total). Corre sin modelos de respaldo, así cada
-ejemplo muestra el modelo principal. Lo que ya está generado no se rehace (para rehacer un
-ejemplo, borrá su carpeta).
+ejemplo muestra el modelo principal. Lo que ya está generado no se rehace, salvo con
+--rehacer (o borrando su carpeta).
+
+Además del informe, guarda eventos.json: el turno de cada agente, sus consultas y sus
+llamadas a los modelos, con los tiempos reales. La interfaz los reproduce sin gastar tokens.
 """
 
 from __future__ import annotations
@@ -29,10 +32,12 @@ def main() -> int:
     from ..output import save_report
     from ..sql_tool import SQLRunner
     from ..tracing import is_enabled, start_tracing
+    from .events import AgentEvents
     from .examples import DATASETS, PRECOMPUTED
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--datasets", default=",".join(d.slug for d in DATASETS))
+    parser.add_argument("--rehacer", action="store_true", help="regenera aunque ya exista")
     args = parser.parse_args()
     wanted = {s.strip() for s in args.datasets.split(",") if s.strip()}
 
@@ -40,7 +45,7 @@ def main() -> int:
     for ds in (d for d in DATASETS if d.slug in wanted):
         for i, question in enumerate(ds.preguntas, start=1):
             folder = PRECOMPUTED / f"{ds.slug}-{i}"
-            if (folder / "meta.json").exists():
+            if (folder / "meta.json").exists() and not args.rehacer:
                 print(f"ya está: {folder.name}")
                 continue
             print(f"generando {folder.name}: {question}")
@@ -48,9 +53,11 @@ def main() -> int:
             try:
                 ingest = ingest_file(ds.path, work / "datos.duckdb")
                 t0 = time.perf_counter()
+                recorder = AgentEvents()
                 with SQLRunner(ingest.db_path) as runner:
                     result, trace_url, tokens = _run_public(
-                        lambda cfg: run_pipeline(question, ingest, runner, llm, llm_small, cfg),
+                        lambda cfg: run_pipeline(question, ingest, runner, llm, llm_small,
+                                                 {**cfg, "callbacks": [*cfg["callbacks"], recorder]}),
                         start_tracing(name="ejemplo", tags=["ejemplo", ds.slug]) if is_enabled() else None,
                     )
                 seconds = time.perf_counter() - t0
@@ -61,6 +68,8 @@ def main() -> int:
                 if folder.exists():
                     shutil.rmtree(folder)
                 shutil.copytree(tmp, folder)
+                (folder / "eventos.json").write_text(
+                    json.dumps(recorder.events, ensure_ascii=False, default=str), encoding="utf-8")
                 (folder / "meta.json").write_text(json.dumps({
                     "dataset": ds.slug, "pregunta": question, "fecha": dt.date.today().isoformat(),
                     "modelo": DEFAULT_MODEL, "tokens": tokens, "segundos": round(seconds, 1),

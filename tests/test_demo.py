@@ -1,4 +1,4 @@
-"""Demo pública: límites de uso, sesiones, ejemplos y la interfaz (con LLMs simulados)."""
+"""Demo pública: límites de uso, sesiones y ejemplos (con LLMs simulados). La API está en test_api.py."""
 
 from __future__ import annotations
 
@@ -133,55 +133,3 @@ def test_precalculados(tmp_path):
     (broken / "meta.json").write_text("{", encoding="utf-8")
     found = load_precomputed(tmp_path)
     assert [e.folder for e in found] == [good] and found[0].markdown.startswith("# ¿Hay")
-
-
-# ---------------------------------------------------------------------------
-# Interfaz (Streamlit AppTest): ejemplo → pregunta → plan → informe
-# ---------------------------------------------------------------------------
-
-@pytest.fixture
-def app(tmp_path, monkeypatch):
-    from streamlit.testing.v1 import AppTest
-
-    import analista.llm
-    import streamlit as st
-
-    monkeypatch.setenv("DEMO_CARPETA", str(tmp_path / "demo"))
-    monkeypatch.setenv("DEMO_PREGUNTAS_POR_IP", "1")
-    scripts: dict[str, ScriptedLLM] = {}
-    monkeypatch.setattr(analista.llm, "make_llm", lambda *a, **k: scripts["grande"])
-    monkeypatch.setattr(analista.llm, "make_small_llm", lambda *a, **k: scripts["chico"])
-    st.cache_resource.clear()
-    yield AppTest.from_file("../app.py", default_timeout=60), scripts
-    st.cache_resource.clear()
-
-
-def _button(at, label):
-    return next(b for b in at.button if b.label == label)
-
-
-def test_interfaz_de_punta_a_punta(app):
-    at, scripts = app
-    scripts["grande"] = ScriptedLLM([sql("SELECT sum(importe) AS total FROM gastos"),
-                                     final("El total fue 127466.35 [q1]."), APROBADO])
-    scripts["chico"] = ScriptedLLM([as_json({"subpreguntas": ["¿Cuál fue el total de gastos?"]}),
-                                    extraction([cifra(127466.35, "q1")])])
-    at.run()
-    assert not at.exception
-    assert "Gastos de una oficina" in at.markdown[-1].value or any("gastos" in m.value for m in at.markdown)
-
-    at.text_input(key="question").input("¿Cuánto se gastó en total?").run()
-    _button(at, "Analizar").click().run()
-    assert not at.exception
-    assert at.text_area[0].value == "¿Cuál fue el total de gastos?"  # el plan, para aprobar
-
-    _button(at, "Aprobar y analizar").click().run()
-    assert not at.exception
-    assert any("El total fue 127466.35." in m.value for m in at.markdown)
-    assert scripts["grande"].script == [] and scripts["chico"].script == []
-
-    # Límite de 1 pregunta por día: la segunda no se analiza.
-    _button(at, "Hacer otra pregunta").click().run()
-    at.text_input(key="question").input("¿Otra?").run()
-    _button(at, "Analizar").click().run()
-    assert any("máximo de 1" in w.value for w in at.warning)

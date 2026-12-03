@@ -2,16 +2,16 @@
 
 Dos límites, por día (UTC):
 - Por visitante (IP): pocas preguntas por día. Es un límite de cortesía para que una persona
-  no se lleve todo el cupo sin querer: la IP se puede falsear (lo advierte la documentación
-  de Streamlit) y varias personas pueden compartir una.
+  no se lleve todo el cupo sin querer: la IP sale de X-Forwarded-For, que se puede falsear,
+  y varias personas pueden compartir una.
 - Global, en tokens: la protección real del cupo. Antes de empezar una pregunta se exige un
   margen (`min_tokens_to_start`, lo que gasta una pregunta cara); al terminar se suman los
   tokens que se usaron de verdad. Así la demo deja de aceptar preguntas antes de que Groq
   corte a mitad de un análisis.
 
-Las IP no se guardan: se guarda un hash con sal. El archivo es SQLite (en Streamlit Community
-Cloud el disco se borra al reiniciar la app; los contadores vuelven a cero, lo que solo
-puede dar algo más de margen ese día).
+Las IP no se guardan: se guarda un hash con sal. El archivo es SQLite (en un hosting con disco
+efímero se borra al reiniciar la app; los contadores vuelven a cero, lo que solo puede dar
+algo más de margen ese día).
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ class UsageLimits:
     @contextmanager
     def _tx(self) -> Iterator[sqlite3.Connection]:
         """Una transacción con bloqueo de escritura desde el principio (BEGIN IMMEDIATE): lo
-        que se lee adentro no cambia hasta el final. Una conexión por operación: Streamlit
-        atiende cada sesión en su propio hilo."""
+        que se lee adentro no cambia hasta el final. Una conexión por operación: la API
+        atiende las peticiones y las corridas en hilos distintos."""
         conn = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         try:
             conn.execute("BEGIN IMMEDIATE")
@@ -135,13 +135,13 @@ class UsageLimits:
 
 
 def client_ip(headers: dict | None, remote: str | None) -> str:
-    """IP del visitante. Detrás del proxy de Streamlit Community Cloud la IP de la conexión
-    puede ser la del proxy (sería la misma para todos), así que se prefiere el primer valor de
+    """IP del visitante. Detrás del proxy del hosting la IP de la conexión puede ser la
+    del proxy (sería la misma para todos), así que se prefiere el primer valor de
     X-Forwarded-For. Ninguna de las dos es confiable para seguridad: ver el docstring del módulo."""
     forwarded = (headers or {}).get("X-Forwarded-For") or (headers or {}).get("x-forwarded-for")
     if forwarded:
         first = forwarded.split(",")[0].strip()
         if first:
             return first
-    # Solo un texto es una IP (el AppTest de Streamlit, por ejemplo, devuelve un mock).
+    # Solo un texto es una IP.
     return remote if isinstance(remote, str) and remote else "local"

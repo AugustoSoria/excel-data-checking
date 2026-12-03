@@ -1,0 +1,100 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --color-bg: #08090e;
+  --color-surface: #0f1118;
+  --color-surface-2: #151823;
+  --color-line: #232736;
+  --color-line-strong: #31364a;
+  --color-ink: #e7e9f0;
+  --color-ink-2: #a3a8bb;
+  --color-ink-3: #6b7088;
+
+  /* Un color por agente: el mismo en el escenario, el registro y el informe. */
+  --color-planner: #a78bfa;
+  --color-analyst: #38bdf8;
+  --color-critic: #fbbf24;
+  --color-visualizer: #34d399;
+  --color-reporter: #f472b6;
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgb(167 139 250 / 0.10), transparent 60%),
+    radial-gradient(900px 500px at 95% 0%, rgb(56 189 248 / 0.08), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgb(167 139 250 / 0.35);
+}
+
+/* Barra de desplazamiento discreta (registro de eventos, tablas anchas). */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* Texto del informe. */
+.prose-report {
+  color: var(--color-ink-2);
+  font-size: 0.95rem;
+  line-height: 1.7;
+}
+.prose-report p { margin: 0.6rem 0; }
+.prose-report strong { color: var(--color-ink); font-weight: 600; }
+.prose-report ul { list-style: disc; padding-left: 1.25rem; margin: 0.5rem 0; }
+.prose-report ol { list-style: decimal; padding-left: 1.25rem; margin: 0.5rem 0; }
+.prose-report li { margin: 0.25rem 0; }
+.prose-report li::marker { color: var(--color-ink-3); }
+.prose-report code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  padding: 0.05rem 0.35rem;
+  color: var(--color-ink);
+}
+.prose-report h3, .prose-report h4 { color: var(--color-ink); font-weight: 600; margin: 1rem 0 0.4rem; }
+.prose-report table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.prose-report thead th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--color-ink-3);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--color-line-strong);
+  white-space: nowrap;
+}
+.prose-report tbody td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.prose-report tbody tr:hover td { background: rgb(255 255 255 / 0.02); }
+.prose-report tbody tr:last-child td { border-bottom: 0; }
+
+/* Resaltado de SQL. */
+.sql-kw { color: #c4b5fd; }
+.sql-fn { color: #7dd3fc; }
+.sql-str { color: #86efac; }
+.sql-num { color: #fcd34d; }
+
+.prose-report li > p { margin: 0; }

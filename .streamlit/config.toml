@@ -1,6 +1,0 @@
-[server]
-# Límite de subida de la demo (también se valida en el código: analista.demo.service).
-maxUploadSize = 10
-
-[browser]
-gatherUsageStats = false

@@ -1,11 +1,11 @@
-"""Lo que hace la demo por cada visitante, sin nada de Streamlit (así se puede testear).
+"""Lo que hace la demo por cada visitante, sin nada de HTTP (así se puede testear).
 
 - Cada sesión tiene su carpeta de trabajo con un nombre aleatorio: el archivo subido, su base
   DuckDB, los checkpoints y el informe. Ninguna sesión ve la carpeta de otra.
 - Las carpetas se borran después de `SESSION_TTL_S` sin uso (se revisa cada vez que se crea
   una sesión nueva).
 - Las preguntas corren con checkpointer: el flujo se pausa para que el visitante apruebe el
-  plan y se retoma después (cada clic de Streamlit es una ejecución nueva del script).
+  plan y se retoma después, en otra petición a la API.
 """
 
 from __future__ import annotations
