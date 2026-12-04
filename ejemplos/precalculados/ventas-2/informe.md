@@ -1,11 +1,15 @@
 # ¿Qué producto creció más en el segundo semestre?
 
-El producto que tuvo mayor aumento de importe entre el primer y segundo semestre de 2025 es **Auriculares**, con un incremento de 3 447 925,39.
+El producto que tuvo mayor aumento de importe entre el segundo semestre y el primero es **Auriculares**, con un incremento de **3 447 925,39**.
+
+Los periodos comparados son el primer semestre (del **1 de enero** al **30 de junio**) y el segundo semestre (del **1 de julio** al **30 de diciembre**) del año 2025, según las fechas mínimas y máximas de la tabla.
+
+![Aumento de importe por producto](grafico_1.png)
 
 ## Advertencias
 
-- El cálculo se basa en la suma del campo importe por producto en cada semestre.
-- No se consideraron posibles devoluciones o ajustes fuera del rango de fechas.
+- El cálculo se realizó sumando todos los importes de cada producto en cada semestre y restando el total del primer semestre al del segundo semestre; los importes negativos (por devoluciones, descuentos u otros ajustes) ya están incluidos en esas sumas.
+- Estos números no se pudieron verificar contra una consulta: 1, 30.
 
 ## Sobre los datos
 
@@ -17,25 +21,38 @@ El producto que tuvo mayor aumento de importe entre el primer y segundo semestre
 
 ## Cómo se calculó
 
-**q3**: Calculate increase per product
+**q2**: Calcular el aumento de importe entre el segundo y primer semestre por producto.
+
+Se resta el importe del primer semestre al del segundo semestre para cada producto.
+
+Resultado:
+
+| producto | aumento |
+| --- | --- |
+| Ventilador | -1.879.793,33 |
+| Estufa | 1.674.724,52 |
+| Parlante | -2.480.687,64 |
+| Licuadora | -2.303.038,81 |
+| Auriculares | 3.447.925,39 |
 
 ```sql
-SELECT p.producto,
-       p.importe_h1,
-       s.importe_h2,
-       (s.importe_h2 - p.importe_h1) AS aumento
-FROM (
-    SELECT producto, SUM(importe) AS importe_h1
-    FROM ventas_2025
-    WHERE fecha BETWEEN '2025-01-01' AND '2025-06-30'
-    GROUP BY producto
-) p
-JOIN (
-    SELECT producto, SUM(importe) AS importe_h2
-    FROM ventas_2025
-    WHERE fecha BETWEEN '2025-07-01' AND '2025-12-31'
-    GROUP BY producto
-) s USING (producto)
-ORDER BY aumento DESC
-LIMIT 1
+SELECT producto,
+       (SUM(CASE WHEN fecha >= DATE '2025-07-01' THEN importe ELSE 0 END) -
+        SUM(CASE WHEN fecha <= DATE '2025-06-30' THEN importe ELSE 0 END)) AS aumento
+FROM ventas_2025
+GROUP BY producto
+```
+
+**q3**: Obtener la fecha mínima y máxima del conjunto de datos.
+
+Se obtienen las fechas mínima y máxima de la tabla para confirmar el rango del año.
+
+Resultado:
+
+| fecha_min | fecha_max |
+| --- | --- |
+| 2025-01-01 | 2025-12-30 |
+
+```sql
+SELECT MIN(fecha) AS fecha_min, MAX(fecha) AS fecha_max FROM ventas_2025
 ```

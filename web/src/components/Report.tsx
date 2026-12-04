@@ -12,6 +12,9 @@ import { SqlCode } from './Sql'
 interface Query {
   id: string
   purpose: string
+  explanation: string // en palabras, para quien no sabe SQL (vacía en informes viejos)
+  resultLabel: string // "Resultado:" o "Resultado (primeras 5 filas de 12):"
+  result: string // tabla Markdown con las primeras filas
   sql: string
 }
 
@@ -65,11 +68,19 @@ function parseReport(md: string): Parsed {
   return out
 }
 
+// Cada consulta (ver reporter.py): "**q3**: propósito", la explicación, "Resultado…" con una
+// tabla y el bloque ```sql. Los informes viejos tienen solo el propósito y el SQL.
 function parseQueries(body: string): Query[] {
-  const re = /\*\*(q\d+)\*\*:?\s*(.*?)\n+```(?:sql)?\n([\s\S]*?)```/g
+  const re = /\*\*(q\d+)\*\*:?[^\S\n]*(.*)\n([\s\S]*?)```(?:sql)?\n([\s\S]*?)```/g
   const out: Query[] = []
   let m: RegExpExecArray | null
-  while ((m = re.exec(body))) out.push({ id: m[1], purpose: m[2].trim(), sql: m[3].trim() })
+  while ((m = re.exec(body))) {
+    const middle = m[3].trim()
+    const at = middle.search(/^Resultado\b/m)
+    const explanation = (at < 0 ? middle : middle.slice(0, at)).trim()
+    const [label = '', ...rest] = (at < 0 ? '' : middle.slice(at)).split('\n')
+    out.push({ id: m[1], purpose: m[2].trim(), explanation, resultLabel: label.trim(), result: rest.join('\n').trim(), sql: m[4].trim() })
+  }
   return out
 }
 
@@ -206,7 +217,14 @@ export function Report({ markdown, files, pdf, meta }: Props) {
                   <DetailBlock icon={Hash} title="Cómo se calculó" hint="cada cifra cita la consulta de la que sale">
                     <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
                       {r.queries.map((q) => (
-                        <QueryRow key={q.id} uid={uid} q={q} open={openQuery === q.id} onToggle={() => setOpenQuery(openQuery === q.id ? null : q.id)} />
+                        <QueryRow
+                          key={q.id}
+                          uid={uid}
+                          q={q}
+                          md={md}
+                          open={openQuery === q.id}
+                          onToggle={() => setOpenQuery(openQuery === q.id ? null : q.id)}
+                        />
                       ))}
                     </ul>
                   </DetailBlock>
@@ -252,7 +270,18 @@ function DetailBlock({ icon: Icon, title, hint, children }: { icon: typeof Info;
   )
 }
 
-function QueryRow({ uid, q, open, onToggle }: { uid: string; q: Query; open: boolean; onToggle: () => void }) {
+interface QueryRowProps {
+  uid: string
+  q: Query
+  md: (text: string) => React.ReactNode
+  open: boolean
+  onToggle: () => void
+}
+
+// Abierta: qué hace en palabras y qué devolvió; el SQL, un nivel más abajo, para quien lo quiera.
+function QueryRow({ uid, q, md, open, onToggle }: QueryRowProps) {
+  const [sql, setSql] = useState(false)
+  const plain = q.explanation || q.result
   return (
     <li id={`consulta-${uid}-${q.id}`} className="scroll-mt-24 bg-surface/60">
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-white/[0.02]">
@@ -263,8 +292,30 @@ function QueryRow({ uid, q, open, onToggle }: { uid: string; q: Query; open: boo
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
-            <div className="mx-3 mb-3 rounded-lg border border-line bg-bg/60 p-3">
-              <SqlCode sql={q.sql} />
+            <div className="mx-3 mb-3 space-y-3">
+              {q.explanation && <p className="text-[13px] leading-relaxed text-ink-2">{q.explanation}</p>}
+              {q.result && (
+                <div>
+                  <div className="text-[11.5px] text-ink-3">{q.resultLabel.replace(/:$/, '')}</div>
+                  <div className="prose-report text-[12.5px] [&_table]:text-[12px] [&>div]:my-1.5">{md(q.result)}</div>
+                </div>
+              )}
+              {plain ? (
+                <div>
+                  <button type="button" onClick={() => setSql(!sql)} className="flex items-center gap-1 text-[11.5px] text-ink-3 hover:text-ink">
+                    <ChevronDown className={`size-3 transition-transform ${sql ? 'rotate-180' : ''}`} /> {sql ? 'Ocultar el SQL' : 'Ver el SQL'}
+                  </button>
+                  {sql && (
+                    <div className="mt-2 rounded-lg border border-line bg-bg/60 p-3">
+                      <SqlCode sql={q.sql} />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-lg border border-line bg-bg/60 p-3">
+                  <SqlCode sql={q.sql} />
+                </div>
+              )}
             </div>
           </motion.div>
         )}

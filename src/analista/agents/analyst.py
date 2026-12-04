@@ -62,7 +62,17 @@ Status = Literal["ok", "sql_failed", "budget_exhausted"]
 class EjecutarSQL(BaseModel):
     """Ejecuta UNA consulta SELECT (dialecto DuckDB) sobre las tablas del usuario."""
 
-    proposito: str = Field(description="Qué querés averiguar con esta consulta, en una frase.")
+    proposito: str = Field(description=(
+        "Qué querés averiguar con esta consulta, en una frase corta y en el idioma de la pregunta. "
+        "Se muestra en el informe como título de la consulta: sin términos de SQL."
+    ))
+    # Para quien lee el informe sin saber SQL (sección "Cómo se calculó"). La escribe el mismo
+    # modelo que escribe el SQL, en la misma llamada; el Critic controla que coincidan.
+    explicacion: str = Field(default="", description=(
+        "Cómo lo calcula la consulta, en 1 o 2 oraciones para alguien que no sabe SQL y en el "
+        "idioma de la pregunta: qué filas toma (filtros, período), cómo las agrupa y qué suma, "
+        "cuenta, promedia o compara. Sin términos de SQL ni nombres técnicos de columnas."
+    ))
     sql: str = Field(description="Una sola sentencia SELECT.")
 
 
@@ -113,6 +123,8 @@ fechas) y después calcular. Tenés un máximo de {max_queries} consultas.
 - Pedí solo lo necesario: agregá, filtrá o usá LIMIT. Cada resultado muestra como máximo \
 {max_rows} filas.
 - Si una consulta da error, leé el mensaje, corregila y volvé a intentar.
+- En cada consulta completá `proposito` y `explicacion` para alguien que no sabe SQL, en el \
+idioma de la pregunta: el informe los muestra para explicar de dónde sale cada número.
 - Usá la interpretación más directa de la pregunta (por ejemplo, "total de gastos" es la suma \
 de los importes tal como están). Si hay otra interpretación razonable, mencionala en las \
 advertencias.
@@ -297,10 +309,11 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
             if len(done_queries) + len(new_queries) >= MAX_QUERIES:
                 out.append(ToolMessage("No se ejecutó: llegaste al máximo de consultas.", tool_call_id=tc_id))
                 continue
-            res = ejecutar_sql.invoke({"proposito": q.proposito, "sql": q.sql})
+            res = ejecutar_sql.invoke({"proposito": q.proposito, "explicacion": q.explicacion, "sql": q.sql})
             errors = 0 if res.ok else errors + 1
             new_queries.append({
-                "query_id": res.query_id, "proposito": q.proposito, "sql": res.sql, "ok": res.ok,
+                "query_id": res.query_id, "proposito": q.proposito, "explicacion": q.explicacion,
+                "sql": res.sql, "ok": res.ok,
                 "error": res.error, "columns": res.columns, "rows": res.rows,
                 "truncated": res.truncated, "elapsed_s": round(res.elapsed_s, 4),
             })

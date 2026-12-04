@@ -50,6 +50,9 @@ exageradas, causas que los datos no demuestran).
 - Usa una columna como sustituto de un dato que no existe en las tablas (por ejemplo, el \
 precio de venta como si fuera el costo): en ese caso la respuesta correcta es que no se puede \
 calcular.
+- La "explicación para el usuario" de una consulta describe algo distinto de lo que hace su \
+SQL (otro período, otro filtro, otra operación): el usuario la lee para entender el cálculo. \
+No rechaces por una explicación simplificada o incompleta si lo que dice es cierto.
 No rechaces por estilo, formato, redondeo o detalles que no cambian la conclusión.
 Las consultas ya se ejecutaron sin error en DuckDB: no las juzgues por sintaxis, dialecto ni \
 orden de los argumentos de una función (en DuckDB es strftime(fecha, formato)); juzgá si su \

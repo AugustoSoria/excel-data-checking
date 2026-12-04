@@ -364,3 +364,66 @@ def test_revision_estandar_sin_columnas_numericas():
     t = TableInfo("clientes", "c.csv", [ColumnInfo("nombre", "Nombre", "text")], 3)
     checks = standard_review([t])
     assert [len(c["consultas"]) for c in checks] == [1, 2]  # duplicados; nulos (conteo y filas)
+
+
+# ---------------------------------------------------------------------------
+# "Cómo se calculó" para quien no sabe SQL
+# ---------------------------------------------------------------------------
+
+def test_como_se_calculo_explica_en_palabras_y_muestra_el_resultado(data):
+    explicacion = "Suma las ventas de todos los productos, sin la fila de Total."
+    res, llm, _ = run(
+        data,
+        big=[sql("SELECT producto, ventas FROM ventas ORDER BY ventas DESC",
+                 proposito="Ventas de cada producto", explicacion=explicacion),
+             final("El que más vendió fue C, con 30 [q1]."), as_json(APROBADO)],
+        small=[plan("¿Cuánto se vendió?"), extraction([cifra(30, "q1", "ventas de C")])],
+    )
+    md = res.report_markdown
+    calc = md[md.index("## Cómo se calculó"):]
+    # Título, explicación, resultado y SQL, en ese orden.
+    order = [calc.index(s) for s in ("**q1**: Ventas de cada producto", explicacion, "Resultado:", "```sql")]
+    assert order == sorted(order)
+    assert "| producto | ventas |" in calc and "| C | 30 |" in calc
+    # El Critic ve la explicación junto al SQL, para controlar que digan lo mismo.
+    critic_prompt = llm.calls[2]["messages"][1].content
+    assert f"explicación para el usuario: {explicacion}" in critic_prompt
+
+
+def test_resultado_largo_muestra_las_primeras_filas():
+    from analista.agents.reporter import RESULT_ROWS, _query_block
+    q = {"query_id": "q1", "proposito": "Ventas por día", "explicacion": "", "sql": "SELECT 1",
+         "columns": ["dia", "total"], "rows": [[i, i * 10] for i in range(12)], "truncated": False}
+    block = "\n".join(_query_block(q))
+    assert f"Resultado (primeras {RESULT_ROWS} filas de 12):" in block
+    assert block.count("\n| ") == RESULT_ROWS + 2  # encabezado, separador y filas
+    vacia = "\n".join(_query_block({**q, "rows": []}))
+    assert "Resultado: ninguna fila." in vacia
+
+
+def test_valores_del_resultado_en_formato_argentino():
+    from datetime import date, datetime
+    from decimal import Decimal
+
+    from analista.agents.reporter import _human
+    assert _human(17425700) == "17.425.700"
+    assert _human(41200000.5) == "41.200.000,50"
+    assert _human(Decimal("15755.50")) == "15.755,50"
+    assert _human(2025) == "2025"  # un año no parece un monto
+    assert _human(12.345) == "12,35"
+    assert _human(0.004) == "0,004"
+    assert _human(-1500.0) == "-1500"
+    assert _human(None) == "(vacío)"
+    assert _human(date(2026, 1, 5)) == "05/01/2026"
+    assert _human(datetime(2026, 1, 5)) == "05/01/2026"
+    assert _human("Mercado Libre") == "Mercado Libre"
+
+
+def test_revision_estandar_trae_explicaciones_escritas_a_mano():
+    from analista.agents.review import standard_review
+    from analista.ingest import ColumnInfo, TableInfo
+    t = TableInfo("gastos", "g.csv", [ColumnInfo("rubro", "Rubro", "text"), ColumnInfo("importe", "Importe", "float")], 10)
+    consultas = [q for c in standard_review([t]) for q in c["consultas"]]
+    assert len(consultas) == 6
+    for q in consultas:
+        assert q["explicacion"] and "SELECT" not in q["explicacion"], q["proposito"]

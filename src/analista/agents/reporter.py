@@ -10,11 +10,14 @@ pasa, el informe sale sin conclusión (y lo aclara).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, datetime
+from decimal import Decimal
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..charts import ChartSpec
+from ..sql_tool import fmt_value
 from .analyst import Respuesta, structure_answer
 from .common import normalize_citations, sum_tokens, text_of, uncited_numbers
 from .critic import verify_figures
@@ -28,6 +31,8 @@ respuestas ya verificadas a cada subpregunta, con sus cifras y la consulta de or
 corchetes, por ejemplo "64.110,85 [q2]". No calcules números nuevos.
 - No repitas todo el detalle: sintetizá lo importante.
 - Texto normal, sin JSON ni títulos."""
+
+RESULT_ROWS = 5  # filas del resultado que se muestran en "Cómo se calculó"
 
 
 @dataclass
@@ -81,9 +86,59 @@ def build_report(
     if used:
         md += ["## Cómo se calculó", ""]
         for q in used:
-            md += [f"**{q['query_id']}**: {q.get('proposito', '')}", "", "```sql", q["sql"], "```", ""]
+            md += _query_block(q)
     report.markdown = "\n".join(md).rstrip() + "\n"
     return report
+
+
+def _query_block(q: dict) -> list[str]:
+    """Una consulta citada, para quien no sabe SQL: qué averigua, cómo lo calcula en palabras,
+    qué devolvió (las primeras filas) y, al final, el SQL."""
+    out = [f"**{q['query_id']}**: {q.get('proposito', '')}", ""]
+    if q.get("explicacion"):
+        out += [q["explicacion"].strip(), ""]
+    out += [*_result_table(q), "```sql", q["sql"], "```", ""]
+    return out
+
+
+def _result_table(q: dict) -> list[str]:
+    rows, cols = q.get("rows") or [], q.get("columns") or []
+    if not cols:
+        return []
+    if not rows:
+        return ["Resultado: ninguna fila.", ""]
+    total = f"más de {len(rows)}" if q.get("truncated") else str(len(rows))
+    label = "Resultado:" if len(rows) <= RESULT_ROWS and not q.get("truncated") else (
+        f"Resultado (primeras {RESULT_ROWS} filas de {total}):")
+    def cell(v: object) -> str:
+        return _human(v).replace("|", "\\|").replace("\n", " ")
+
+    lines = ["| " + " | ".join(cell(c) for c in cols) + " |", "|" + " --- |" * len(cols)]
+    lines += ["| " + " | ".join(cell(v) for v in r) + " |" for r in rows[:RESULT_ROWS]]
+    return [label, "", *lines, ""]
+
+
+def _human(v: object) -> str:
+    """Un valor del resultado para una persona, en formato argentino: 41.200.000,5 y 05/01/2026.
+    Hasta 9.999 sin separador de miles, así un año (2025) o un código no parecen montos."""
+    if v is None:
+        return "(vacío)"
+    if isinstance(v, bool):
+        return "sí" if v else "no"
+    if isinstance(v, datetime):
+        return v.strftime("%d/%m/%Y %H:%M") if (v.hour, v.minute, v.second) != (0, 0, 0) else v.strftime("%d/%m/%Y")
+    if isinstance(v, date):
+        return v.strftime("%d/%m/%Y")
+    if isinstance(v, (int, float, Decimal)):
+        n = float(v)
+        if isinstance(v, int) or n.is_integer():
+            s = f"{int(n):,}" if abs(n) >= 10_000 else str(int(n))
+        elif abs(n) < 0.01:
+            s = fmt_value(n)  # muy chico: sin redondear a 0
+        else:
+            s = f"{n:,.2f}" if abs(n) >= 10_000 else f"{n:.2f}"  # 2 decimales fijos, como un importe
+        return s.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    return fmt_value(v)
 
 
 def _images(charts: list[ChartSpec], section: int) -> list[str]:

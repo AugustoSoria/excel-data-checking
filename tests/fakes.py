@@ -10,9 +10,11 @@ from langchain_core.messages import AIMessage
 _ids = itertools.count()
 
 
-def sql(query: str) -> AIMessage:
-    return AIMessage("", tool_calls=[{"name": "ejecutar_sql", "args": {"proposito": "p", "sql": query},
-                                      "id": f"c{next(_ids)}"}])
+def sql(query: str, proposito: str = "p", explicacion: str | None = None) -> AIMessage:
+    args = {"proposito": proposito, "sql": query}
+    if explicacion is not None:
+        args["explicacion"] = explicacion
+    return AIMessage("", tool_calls=[{"name": "ejecutar_sql", "args": args, "id": f"c{next(_ids)}"}])
 
 
 def final(text: str) -> AIMessage:

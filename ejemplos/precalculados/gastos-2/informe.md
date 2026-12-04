@@ -1,18 +1,22 @@
 # ¿Cuánto se gastó por rubro?
 
-Se gastó por rubro de la siguiente manera:
+Se gastó el siguiente total por cada rubro:
 
-- Librería: 15 755,5
-- Limpieza: 17 250,0
-- Servicios: 64 110,85
-- Viáticos: 2 750,0 (esto incluye el reintegro de –1 500)
-- Mantenimiento: 27 600,0
+| Rubro | Total gastado |
+|-------|---------------|
+| Librería | 15 755,5 |
+| Limpieza | 17 250,0 |
+| Mantenimiento | 27 600,0 |
+| Servicios | 64 110,85 |
+| Viáticos | 2 750,0 |
 
 ![Gasto por rubro](grafico_1.png)
 
 ## Advertencias
 
-- Los importes incluyen tanto valores positivos como negativos; el valor de –1 500 corresponde al registro de Viáticos con observación “reintegro”. Si se desea excluir los importes negativos, habría que filtrar esos registros.
+- El importe incluye tanto valores positivos como negativos (por ejemplo, el reintegro de –1500 en Viáticos).
+- No se aplicó el descuento al importe; el total corresponde a la suma directa de la columna Importe.
+- Estos números no se pudieron verificar contra una consulta: 1500.
 
 ## Sobre los datos
 
@@ -24,14 +28,20 @@ Se gastó por rubro de la siguiente manera:
 
 ## Cómo se calculó
 
-**q1**: Sumar importe por rubro
+**q1**: Calcular el total gastado por cada rubro
+
+Se suman los importes de todas las filas, agrupando por rubro.
+
+Resultado:
+
+| rubro | total_gastado |
+| --- | --- |
+| Librería | 15.755,50 |
+| Limpieza | 17.250 |
+| Mantenimiento | 27.600 |
+| Servicios | 64.110,85 |
+| Viáticos | 2750 |
 
 ```sql
-SELECT rubro, SUM(importe) AS total_gasto FROM gastos GROUP BY rubro
-```
-
-**q2**: Obtener importe del registro de Viáticos con observaciones 'reintegro'
-
-```sql
-SELECT importe FROM gastos WHERE rubro='Viáticos' AND observaciones='reintegro'
+SELECT rubro, SUM(importe) AS total_gastado FROM gastos GROUP BY rubro ORDER BY rubro
 ```

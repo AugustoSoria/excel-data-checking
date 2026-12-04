@@ -295,7 +295,10 @@ def render_queries(
     for q in queries:
         head = f"[{q['query_id']}]"
         if with_sql:
-            head += f" propósito: {q.get('proposito', '')}\nSQL: {q['sql']}\nResultado:"
+            head += f" propósito: {q.get('proposito', '')}\n"
+            if q.get("explicacion"):
+                head += f"explicación para el usuario: {q['explicacion']}\n"
+            head += f"SQL: {q['sql']}\nResultado:"
         elif with_purpose:
             head += f" {q.get('proposito', '')}:"
         rows = q["rows"] if max_rows is None else q["rows"][:max_rows]

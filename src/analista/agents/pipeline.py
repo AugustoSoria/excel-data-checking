@@ -104,7 +104,8 @@ def _run_preloaded(runner: SQLRunner, specs: list[dict]) -> list[dict]:
     for spec in specs:
         res = runner.run(spec["sql"])
         out.append({
-            "query_id": res.query_id, "proposito": spec["proposito"], "sql": res.sql, "ok": res.ok,
+            "query_id": res.query_id, "proposito": spec["proposito"],
+            "explicacion": spec.get("explicacion", ""), "sql": res.sql, "ok": res.ok,
             "error": res.error, "columns": res.columns, "rows": res.rows, "truncated": res.truncated,
             "elapsed_s": round(res.elapsed_s, 4),
             # Armada por el sistema (correcta por construcción; el Critic no la revisa con LLM).

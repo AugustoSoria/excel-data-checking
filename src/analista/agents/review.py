@@ -24,7 +24,9 @@ LIST_LIMIT = 20  # filas que se listan por hallazgo (el total sale de count(*) O
 
 
 def standard_review(tables: list[TableInfo]) -> list[dict]:
-    """[{"pregunta": str, "consultas": [{"proposito": str, "sql": str}]}], hasta 4 revisiones."""
+    """[{"pregunta": str, "consultas": [{"proposito": str, "explicacion": str, "sql": str}]}],
+    hasta 4 revisiones. La explicación (para quien no sabe SQL) se escribe acá, a mano: es exacta
+    por construcción, como la consulta."""
     where = _join([t.name for t in tables])
     numeric = [(t, c.name) for t in tables for c in t.columns if c.kind in ("integer", "float")]
     cols = _join([f"{t.name}.{c}" if len(tables) > 1 else c for t, c in numeric]) if numeric else ""
@@ -58,6 +60,9 @@ def standard_review(tables: list[TableInfo]) -> list[dict]:
 def _duplicates(t: TableInfo) -> dict:
     return {
         "proposito": f"Grupos de filas idénticas en {t.name} (veces = cuántas veces aparece cada una)",
+        "explicacion": "Junta las filas que tienen todas sus columnas iguales y se queda con las que "
+                       "aparecen más de una vez. «veces» es cuántas veces aparece cada una y "
+                       f"«grupos_repetidos», cuántas filas distintas están repetidas (se listan hasta {LIST_LIMIT}).",
         "sql": f"SELECT *, count(*) OVER () AS grupos_repetidos FROM ("
                f"SELECT *, count(*) AS veces FROM {_q(t.name)} GROUP BY ALL HAVING count(*) > 1) "
                f"ORDER BY veces DESC LIMIT {LIST_LIMIT}",
@@ -70,8 +75,11 @@ def _nulls(t: TableInfo) -> list[dict]:
     any_null = " OR ".join(f"{_q(n)} IS NULL" for n in names)
     return [
         {"proposito": f"Cantidad de valores nulos por columna en {t.name}",
+         "explicacion": "Cuenta, en cada columna, cuántas filas tienen la celda vacía.",
          "sql": f"SELECT {counts} FROM {_q(t.name)}"},
         {"proposito": f"Filas de {t.name} con algún valor nulo",
+         "explicacion": f"Lista las filas que tienen al menos una celda vacía (hasta {LIST_LIMIT}). "
+                        "«filas_con_nulos» es el total de esas filas.",
          "sql": f"SELECT *, count(*) OVER () AS filas_con_nulos FROM {_q(t.name)} "
                 f"WHERE {any_null} LIMIT {LIST_LIMIT}"},
     ]
@@ -87,6 +95,8 @@ def _negatives(t: TableInfo) -> dict | None:
         return None
     cond = " OR ".join(f"{_q(n)} < 0" for n in names)
     return {"proposito": f"Filas de {t.name} con algún valor negativo",
+            "explicacion": f"Lista las filas con algún número menor que cero en {_join(names)} "
+                           f"(hasta {LIST_LIMIT}). «filas_con_negativos» es el total de esas filas.",
             "sql": f"SELECT *, count(*) OVER () AS filas_con_negativos FROM {_q(t.name)} "
                    f"WHERE {cond} LIMIT {LIST_LIMIT}"}
 
@@ -115,8 +125,14 @@ def _extremes(t: TableInfo) -> list[dict]:
     )
     return [
         {"proposito": f"Límites de Tukey ({k}·IQR) de cada columna numérica de {t.name}",
+         "explicacion": "Para cada columna numérica calcula el primer cuartil (el valor que deja por "
+                        "debajo al 25 % de las filas) y el tercero (al 75 %). La distancia entre los dos "
+                        f"es el rango intercuartílico (IQR). Un valor es extremo si está más de {k} IQR "
+                        "por debajo del primer cuartil o por encima del tercero.",
          "sql": limits},
         {"proposito": f"Filas de {t.name} fuera de los límites de Tukey ({k}·IQR)",
+         "explicacion": f"Lista las filas con algún valor fuera de esos límites (hasta {LIST_LIMIT}) y en "
+                        "qué columnas. «filas_extremas» es el total de esas filas.",
          "sql": f"SELECT t.*, trim({flagged}) AS columnas_fuera_de_rango, count(*) OVER () AS filas_extremas "
                 f"FROM {_q(t.name)} AS t, (SELECT {quartiles} FROM {_q(t.name)}) AS l "
                 f"WHERE {' OR '.join(outside)} LIMIT {LIST_LIMIT}"},
