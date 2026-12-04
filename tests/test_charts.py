@@ -105,6 +105,15 @@ def test_visualizer_solo_ofrece_consultas_citadas():
     assert "2." not in llm.calls[0]["messages"][1].content  # una sola opción ofrecida
 
 
+def test_visualizer_usa_las_citas_del_texto_si_la_extraccion_fallo():
+    """Caso real: la extracción de cifras falló y la respuesta de ventas por sucursal quedó
+    sin gráfico, aunque el texto citaba la consulta."""
+    llm = ScriptedLLM([as_json({"graficos": [{"opcion": 1, "titulo": "Gasto por rubro"}]})])
+    answer = Respuesta(respuesta="r", cifras=[], texto_citado="Servicios: 64.110,85 [q1].")
+    res = choose_charts("x", [{"question": "x", "answer": answer, "queries": [RUBROS]}], llm)
+    assert [c.query_id for c in res.charts] == ["q1"]
+
+
 def test_visualizer_elige_y_titula():
     llm = ScriptedLLM([as_json({"graficos": [{"opcion": 2, "titulo": "Gasto mensual"}]})])
     res = choose_charts("x", [result("a", [RUBROS], ["q1"]), result("b", [MESES], ["q2"])], llm)

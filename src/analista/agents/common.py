@@ -227,6 +227,50 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     return list(dict.fromkeys(out))
 
 
+# Lo que sigue a un número y lo vuelve un redondeo o un valor derivado ("14,7 millones",
+# "12,5 %"): esos números no se comparan con la precisión con la que están escritos.
+_UNIT_AFTER = re.compile(r"\s*(%|por\s*ciento|mil\b|mill|M\b|MM\b|k\b)", re.IGNORECASE)
+MIN_WRITTEN_DIGITS = 4  # "5 sucursales [q1]" es un conteo del texto, no una celda
+
+
+def written_figures(text: str, min_digits: int = MIN_WRITTEN_DIGITS) -> list[tuple[str, list[tuple[float, int]], list[str]]]:
+    """Números escritos con su cita propia ("11.241.221,22 [q2]"): (texto, interpretaciones
+    como (valor, decimales escritos), ids citados).
+
+    Mismo criterio que `uncited_numbers` para saber a qué cita corresponde un número. Quedan
+    afuera las tablas citadas (las verifica `table_figures`), los años, las fechas, los
+    identificadores, los números de menos de `min_digits` dígitos y los seguidos de una unidad."""
+    clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _not_figures(text))
+    matches = list(_NUMBER.finditer(clean))
+    tables = [(a, b) for a, _, b, _ in cited_tables(text)]
+    out = []
+    for i, m in enumerate(matches):
+        raw = m.group(0)
+        if len(_digits(raw)) < min_digits or _YEAR.fullmatch(raw):
+            continue
+        if any(a <= m.start() < b for a, b in tables):
+            continue
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(clean)
+        tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
+        if _MASK not in tail or _UNIT_AFTER.match(tail):
+            continue
+        cite_at = m.end() + tail.index(_MASK)
+        ids = cited_ids(text[cite_at:cite_at + tail.count(_MASK) + 1])
+        if not ids:
+            continue
+        out.append((raw.strip(), _with_decimals(raw), sorted(ids)))
+    return out
+
+
+def _with_decimals(raw: str) -> list[tuple[float, int]]:
+    """Cada interpretación de `parse_number_variants` con cuántos decimales tiene escritos."""
+    s = re.sub(r"[   ]", "", raw.strip())
+    last = max(s.rfind("."), s.rfind(","))
+    after = len(s) - last - 1 if last >= 0 else 0
+    integer = float(re.sub(r"[.,]", "", s))  # todos los separadores, de miles
+    return [(v, 0 if v == integer else after) for v in parse_number_variants(raw)]
+
+
 def _digits(n: str) -> str:
     return re.sub(r"\D", "", n).lstrip("0") or "0"
 

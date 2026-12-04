@@ -81,6 +81,30 @@ def test_cifra_que_no_esta_en_el_resultado_vuelve_al_analyst_sin_gastar_llm(data
     assert "Se vendieron 60." in res.report_markdown
 
 
+def test_numero_mal_copiado_que_la_extraccion_corrige_igual_se_rechaza(data):
+    """Caso real: el texto decía 11.241.222,22, el resultado 11241221,22, y la extracción (que
+    copia el valor del resultado) dio el correcto. Se compara lo que dice el texto."""
+    res, llm, _ = run(
+        data,
+        big=[
+            sql("SELECT sum(ventas) * 187353.687 AS total FROM ventas"),  # 11241221.22
+            final("Norte vendió 11.241.222,22 [q1]."),
+            sql("SELECT sum(ventas) * 187353.687 AS total FROM ventas"),
+            final("Norte vendió 11.241.221,22 [q2]."),
+            as_json(APROBADO),
+        ],
+        small=[plan("¿Cuánto vendió Norte?"), extraction([cifra(11241221.22, "q1")]),
+               extraction([cifra(11241221.22, "q2")])],
+        question="¿Cuánto vendió Norte?",
+    )
+    first, second = res.attempts
+    assert first["critic"].layer == "determinista" and "11.241.222,22" in first["critic"].problems[0]
+    assert second["critic"].approved
+    # La nota de revisión pide no mencionar la corrección en la respuesta.
+    retry_prompt = llm.calls[2]["messages"][1].content
+    assert "no ve el intento anterior" in retry_prompt and "sin mencionar correcciones" in retry_prompt
+
+
 def test_rechazo_del_critic_llm_y_correccion(data):
     res, llm, _ = run(
         data,
@@ -206,6 +230,34 @@ def test_value_in_tolerancias():
     assert not value_in(127000, [127466.35])     # redondeo grosero
     assert not value_in(5, [100, 200])
     assert value_in("Enero 2026", ["2026-01"])   # los textos no se verifican acá
+
+
+@pytest.mark.parametrize("text, cell, ok", [
+    ("Norte: 11.241.222,22 [q1].", 11241221.22, False),     # caso real (Render)
+    ("Promedio 99.410,93 [q1].", 99409.9335694052, False),  # caso real (evaluación)
+    ("Norte: 11 241 221,22 [q1].", 11241221.22, True),      # espacios finos de miles
+    ("Promedio 99.409,93 [q1].", 99409.9335694052, True),   # truncado: una unidad del último decimal
+    ("Centro: 14.691.898 [q1].", 14691897.65, True),        # redondeado a entero
+    ("Total 1.234 [q1].", 1234, True),                      # "1.234" ambiguo: vale como mil
+    ("Saldo -1.234,50 [q1].", -1234.5, True),
+    ("Centro: 14,7 millones [q1].", 14691897.65, True),     # con unidad: es un redondeo
+    ("Margen 12,35 % [q1].", 0.1235, True),
+    ("Las 5 sucursales [q1] suman 60 [q1].", 60, True),     # números chicos: conteos del texto
+    ("Fue en 2025 [q1].", 60, True),                        # años
+    ("Total 6.000 [q1, q2].", 6000, True),                  # cita doble
+])
+def test_verify_written(text, cell, ok):
+    from analista.agents.critic import verify_written
+
+    queries = [{"query_id": "q1", "ok": True, "rows": [[cell]]}, {"query_id": "q2", "ok": True, "rows": [[1]]}]
+    assert (verify_written(text, queries) == []) is ok
+
+
+def test_verify_written_no_mira_las_tablas_citadas():
+    from analista.agents.critic import verify_written
+
+    text = "Por sucursal [q1]:\n| Sucursal | Total |\n|---|---|\n| Norte | 11.241.222,22 |\n"
+    assert verify_written(text, [{"query_id": "q1", "ok": True, "rows": [["Norte", 1.0]]}]) == []
 
 
 def test_verify_figures_detecta_consulta_inexistente_y_fallida():

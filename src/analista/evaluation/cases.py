@@ -3,9 +3,11 @@
 Cada caso tiene una respuesta conocida (calculada por el generador sintético) y un tipo, que
 define cómo se corrige:
 
-- numerico: pasa si alguna cifra VERIFICADA de la respuesta coincide con lo esperado
-  (tolerancia relativa 0,1 %). Un número escrito sin cita no cuenta: el sistema tiene que
-  poder respaldarlo.
+- numerico: pasa si algún número CITADO de la respuesta, tal como está escrito, coincide con
+  lo esperado hasta su último decimal (99.409,93 o 99.410 valen por 99409,9336; 99.410,93
+  no). Un número escrito sin cita no cuenta: el sistema tiene que poder respaldarlo. Antes se
+  comparaban las cifras extraídas por el modelo chico, que copia el valor del resultado y no
+  el del texto: un número mal copiado se daba por bueno (caso real: "ticket").
 - categoria: pasa si, entre las opciones posibles (sucursales, meses, productos), la primera
   que menciona la respuesta es la correcta. Es una heurística: "la que más vendió fue Centro,
   seguida de Norte" pasa; una respuesta que enumera todas antes de concluir puede fallar.
@@ -22,8 +24,8 @@ from dataclasses import dataclass, field
 
 from .synthetic import MESES, PRODUCTOS, SUCURSALES, Anomalia
 
-REL_TOLERANCE = 1e-3
 ANOMALY_PASS = 0.75
+EXPECTED_ROUNDING = 0.005  # los valores esperados se redondean a 2 decimales (synthetic.py)
 
 _NO_ANSWER = re.compile(
     r"no (es posible|se puede|puedo|podemos|contiene|contienen|incluye|incluyen|hay (datos|informaci)|"
@@ -68,14 +70,17 @@ class Grade:
     detalle: str
 
 
-def grade(case: Case, text: str, values: list[object]) -> Grade:
-    """`text`: la respuesta (sin el SQL ni las notas de ingesta). `values`: cifras verificadas."""
+def grade(case: Case, text: str, values: list[tuple[float, int]]) -> Grade:
+    """`text`: la respuesta (sin el SQL ni las notas de ingesta). `values`: los números citados
+    tal como están escritos, como (valor, decimales escritos); ver `written_numbers`."""
     norm = _norm(text)
     if case.tipo == "numerico":
         target = float(case.esperado)
-        nums = [v for v in (_to_float(x) for x in values) if v is not None]
-        hit = any(abs(v - target) <= max(0.01, REL_TOLERANCE * abs(target)) for v in nums)
-        return Grade(hit, float(hit), f"esperado {target}; cifras verificadas: {nums[:8]}")
+        # Una unidad del último decimal escrito, más medio centavo: lo esperado está redondeado
+        # a 2 decimales (99409,93) y la respuesta puede dar el valor exacto (99409,9336).
+        hit = any(abs(v - target) <= 10 ** -dec + EXPECTED_ROUNDING for v, dec in values)
+        shown = [f"{v:.{dec}f}" for v, dec in values[:8]]
+        return Grade(hit, float(hit), f"esperado {target}; números citados: {shown}")
 
     if case.tipo == "categoria":
         first = _first_option(norm, case.opciones)
@@ -186,12 +191,9 @@ def _numbers_in(text: str) -> list[float]:
     return out
 
 
-def _to_float(v: object) -> float | None:
-    if isinstance(v, bool):
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    try:
-        return float(str(v).strip())
-    except ValueError:
-        return None
+def written_numbers(cited_text: str) -> list[tuple[float, int]]:
+    """Los números citados del texto con sus citas [qN], en todas sus interpretaciones
+    ("1.234" es 1234 o 1,234), con los decimales escritos."""
+    from ..agents.common import written_figures
+
+    return [vd for _, variants, _ in written_figures(cited_text, min_digits=1) for vd in variants]

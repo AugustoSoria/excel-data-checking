@@ -30,7 +30,7 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, Field, model_validator
 
 from .analyst import Cifra, Respuesta
-from .common import invoke_json, render_queries, sum_tokens
+from .common import invoke_json, render_queries, sum_tokens, written_figures
 
 ABS_TOLERANCE = 0.01
 REL_TOLERANCE = 1e-3
@@ -115,6 +115,24 @@ def verify_figures(cifras: list[Cifra], queries: list[dict]) -> list[str]:
     return problems
 
 
+def verify_written(text: str, queries: list[dict]) -> list[str]:
+    """Los números escritos con su cita ("11.241.221,22 [q2]") tienen que estar en esa
+    consulta con la precisión con la que están escritos: hasta una unidad del último decimal
+    (14.691.898 vale por 14691897,65; 11.241.222,22 no vale por 11241221,22).
+
+    Es lo que `verify_figures` no puede ver: compara lo que extrajo el modelo chico, que copia
+    el valor del resultado (no el del texto), con una tolerancia pensada para redondeos (0,1 %:
+    en 11 millones, ±11.000). Caso real: una cifra mal copiada pasó la capa determinista."""
+    by_id = {q["query_id"]: [v for row in q["rows"] for v in row] for q in queries if q["ok"]}
+    problems = []
+    for raw, variants, ids in written_figures(text):
+        cells = [abs(n) for qid in ids for c in by_id.get(qid, []) if (n := _as_number(c)) is not None]
+        if not any(abs(abs(v) - c) <= 10 ** -dec + 1e-9 for v, dec in variants for c in cells):
+            problems.append(f"El número {raw} (citado con {', '.join(ids)}) no figura así en el resultado "
+                            "de esa consulta. Copiá el valor exacto del resultado.")
+    return problems
+
+
 def value_in(value: object, cells: list[object]) -> bool:
     """Solo se verifican valores numéricos: un texto ("Enero 2026") puede representar
     legítimamente una celda con otro formato ("2026-01"); eso lo evalúa la capa con LLM."""
@@ -143,7 +161,8 @@ def _close(a: float, b: float) -> bool:
 
 # Envuelta en un Runnable con nombre para que aparezca como un paso propio en las trazas.
 _verificacion_determinista = RunnableLambda(
-    lambda d: verify_figures(d["cifras"], d["queries"]), name="verificacion_determinista"
+    lambda d: verify_figures(d["cifras"], d["queries"]) + verify_written(d["texto"], d["queries"]),
+    name="verificacion_determinista",
 )
 
 
@@ -159,7 +178,8 @@ def review(
     queries: list[dict],
     llm: BaseChatModel,
 ) -> CriticResult:
-    problems = _verificacion_determinista.invoke({"cifras": answer.cifras, "queries": queries})
+    problems = _verificacion_determinista.invoke(
+        {"cifras": answer.cifras, "texto": answer.texto_citado, "queries": queries})
     if problems:
         return CriticResult(
             approved=False, layer="determinista", problems=problems,

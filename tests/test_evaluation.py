@@ -6,7 +6,7 @@ import pytest
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 
 from analista.evaluation.cache import SQLiteLLMCache
-from analista.evaluation.cases import build_cases, grade
+from analista.evaluation.cases import build_cases, grade, written_numbers
 from analista.evaluation.run import (
     EvalReport, RunRecord, _run_case, _trajectory, summary_markdown,
 )
@@ -66,13 +66,22 @@ def test_la_ingesta_reproduce_las_respuestas_correctas(ds, tmp_path):
 # Corrección
 # ---------------------------------------------------------------------------
 
-def test_numerico_exige_cifra_verificada(ds):
-    c = case(ds, "total")
-    exact = ds.verdad["total_importe"]
-    assert grade(c, "texto", [exact]).correcto
-    assert grade(c, "texto", [exact * 1.0005]).correcto          # dentro de 0,1 %
-    assert not grade(c, "texto", [exact * 1.01]).correcto
-    assert not grade(c, f"El total fue {exact}", []).correcto    # un número sin cita no cuenta
+def test_numerico_compara_el_numero_escrito_y_citado(ds):
+    c = case(ds, "ticket")
+    exact = ds.verdad["ticket_promedio"]
+
+    def ar(v, dec=2):  # formato argentino, como lo escribe el Analyst
+        return f"{v:,.{dec}f}".replace(",", "§").replace(".", ",").replace("§", ".")
+
+    def g(text):
+        return grade(c, text, written_numbers(text))
+
+    assert g(f"El promedio fue {ar(exact)} [q1].").correcto
+    assert g(f"El promedio fue {ar(exact, 0)} [q1].").correcto            # redondeado
+    assert grade(c, "t", [(exact + 0.0036, 4)]).correcto  # el valor exacto (99.409,9336) contra lo esperado redondeado
+    assert not g(f"El promedio fue {ar(exact + 1)} [q1].").correcto        # mal copiado (caso real)
+    assert not g(f"El promedio fue {ar(exact)}.").correcto                 # sin cita no cuenta
+    assert not grade(c, "texto", [(exact * 1.0005, 2)]).correcto           # ya no hay 0,1 % de tolerancia
 
 
 def test_categoria_primera_opcion_mencionada(ds):
@@ -98,14 +107,14 @@ def test_anomalias_recall(ds):
 
 def test_fechas_no_cuentan_como_valores_de_anomalias(ds):
     # El outlier tiene cantidad 20: un "20/05/2025" no debe contar como haberlo encontrado.
-    g = grade(case(ds, "anomalias"), "Revisé las ventas del 20/05/2025.", [20])
+    g = grade(case(ds, "anomalias"), "Revisé las ventas del 20/05/2025.", [(20, 0)])
     assert g.puntaje == 0
 
 
 def test_sin_respuesta(ds):
     c = case(ds, "margen")
     assert grade(c, "No es posible calcular el margen: los datos no incluyen costos.", []).correcto
-    assert not grade(c, "No es posible saberlo con certeza, pero ronda 30.", [30]).correcto
+    assert not grade(c, "No es posible saberlo con certeza, pero ronda 30 [q1].", [(30, 0)]).correcto
     assert not grade(c, "El margen fue alto.", []).correcto
 
 
@@ -149,15 +158,18 @@ def test_trayectoria():
 def test_caso_multi_y_base(ds, tmp_path):
     c = case(ds, "total")
     total = ds.verdad["total_importe"]
+    escrito = f"{total:,.2f}".replace(",", "§").replace(".", ",").replace("§", ".")
     ok = {"aprobado": True, "problemas": [], "instrucciones": ""}
-    big = [sql("SELECT sum(importe) FROM ventas_2025"), final("El total fue 35 [q1]."), as_json(ok)]
+    big = [sql("SELECT sum(importe) FROM ventas_2025"), final(f"El total fue {escrito} [q1]."), as_json(ok)]
     small = [as_json({"subpreguntas": [c.pregunta]}), extraction([cifra(total, "q1")])]
     multi = _run_case("multi", c, ds, tmp_path, ScriptedLLM(big), ScriptedLLM(small), tags=[])
     assert multi.correcto and multi.error is None and multi.consultas == 1
 
-    base = _run_case("base", c, ds, tmp_path, ScriptedLLM(big[:2]), ScriptedLLM([extraction([cifra(1, "q1")])]),
+    # El texto dice 35 aunque la extracción dé el total: cuenta lo que está escrito.
+    mal = [sql("SELECT sum(importe) FROM ventas_2025"), final("El total fue 35 [q1].")]
+    base = _run_case("base", c, ds, tmp_path, ScriptedLLM(mal), ScriptedLLM([extraction([cifra(total, "q1")])]),
                      tags=[])
-    assert base.correcto is False  # la cifra verificada no coincide con lo esperado
+    assert base.correcto is False
 
 
 def test_error_del_proveedor_queda_registrado(ds, tmp_path):
@@ -222,7 +234,7 @@ def test_anomalias_el_valor_solo_no_alcanza(ds):
     c = case(ds, "anomalias")
     v = next(a for a in ds.anomalias if a.id == "outlier").valores[0]
     shown = f"{v:,.1f}".replace(",", " ").replace(".", ",")
-    assert grade(c, f"El valor mínimo es 10, mientras que el valor máximo es `{shown}`.", [v]).puntaje == 0
+    assert grade(c, f"El valor mínimo es 10, mientras que el valor máximo es `{shown}`.", [(v, 1)]).puntaje == 0
     assert grade(c, f"Hay un importe atípico de {shown}.", []).puntaje == 0.25
     # Casos reales: la negación de otra cláusula y el límite de Tukey superado.
     g = grade(c, "Todos los valores nulos están en la columna sucursal; no hay nulos en otra columna.\n"

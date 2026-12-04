@@ -95,32 +95,40 @@ en despertar; el disco se borra en cada reinicio (los contadores de uso vuelven 
 
 ## Resultados de la evaluación
 
-Corrida del 30/11/2026, sin caché, con `openai/gpt-oss-120b` (modelo principal) y
-`openai/gpt-oss-20b` (modelo chico), sobre el dataset sintético de 353 ventas. Se compara el
-sistema multi-agente con un solo agente (el Analyst con las mismas herramientas).
+Corrida del 04/12/2026 con `openai/gpt-oss-120b` (modelo principal) y `openai/gpt-oss-20b`
+(modelo chico), sobre el dataset sintético de 353 ventas. Se compara el sistema multi-agente
+con un solo agente (el Analyst con las mismas herramientas). Los números se corrigen tal como
+están escritos en la respuesta, con su cita, hasta su último decimal.
 
-| Sistema | Aciertos | Numéricas | Categorías | Anomalías (recall) | Sin respuesta | Tokens/pregunta | Segundos/pregunta |
-|---|---|---|---|---|---|---|---|
-| Multi-agente | 9/9 | 4/4 | 3/3 | 100 % | 1/1 | 12.169 | 59 |
-| Un solo agente | 8/9 | 4/4 | 3/3 | 50 % | 1/1 | 5.251 | 20 |
+| Sistema | Aciertos | Numéricas | Categorías | Anomalías (recall) | Sin respuesta | Tokens/pregunta |
+|---|---|---|---|---|---|---|
+| Multi-agente | 9/9 | 4/4 | 3/3 | 100 % | 1/1 | 11.665 |
+| Un solo agente | 8/9 | 4/4 | 3/3 | 25 % | 1/1 | 5.515 |
 
+- **Corrección de la evaluación:** hasta la corrida anterior (30/11) los casos numéricos se
+  corregían con las cifras que extrae el modelo chico, que copia el valor del resultado de la
+  consulta y no el del texto, con una tolerancia del 0,1 %. Así, en esa corrida el caso
+  "ticket" del multi-agente se dio por bueno con 99.410,93 escrito en la respuesta, cuando lo
+  correcto era 99.409,93. Ahora se corrige lo escrito, y el Critic rechaza en su verificación
+  determinista un número mal copiado (ver Diseño).
 - **Critic con errores plantados:** detectó 3 de 3 respuestas con errores (porcentaje tratado
   como monto, suma en lugar de promedio, período sin filtrar) y no rechazó ninguna de las 3
   correctas.
 - **La diferencia está en la pregunta exploratoria.** En las preguntas concretas los dos
   sistemas aciertan todo; con 9 casos, eso no permite afirmar que uno sea más preciso que el
   otro. En "¿hay algo raro en estos datos?", el multi-agente encuentra las 4 anomalías
-  plantadas gracias a la revisión estándar; el agente único, 2.
-- **Costo:** el multi-agente gasta 2,3 veces más tokens y tarda 3 veces más. La pregunta
-  exploratoria sola consume 37.500 tokens del modelo grande (4 subpreguntas, cada una con su
-  respuesta y su verificación).
-- **Recuperación de errores de SQL:** en esta corrida no hubo errores de SQL. En corridas
+  plantadas gracias a la revisión estándar; el agente único, 1 (2 en la corrida anterior).
+- **Costo:** el multi-agente gasta 2,1 veces más tokens y, en la última corrida sin caché
+  (30/11), tardó 3 veces más. La pregunta exploratoria sola consume unos 37.500 tokens del
+  modelo grande (4 subpreguntas, cada una con su respuesta y su verificación).
+- **Recuperación de errores de SQL:** en estas corridas no hubo errores de SQL. En corridas
   anteriores el Analyst se recuperó de los que tuvo; además, los tests la cubren con un LLM
   simulado.
 - **Limitación conocida:** la verificación determinista comprueba los números, no las
   afirmaciones en texto. Como las respuestas de la revisión estándar no pasan por el Critic
-  con LLM, una advertencia sin respaldo puede llegar al informe. En esta corrida pasó una:
-  "también aparecen valores nulos en otras columnas", cuando solo `sucursal` tiene nulos.
+  con LLM, una advertencia sin respaldo puede llegar al informe. En la corrida del 30/11
+  pasó una: "también aparecen valores nulos en otras columnas", cuando solo `sucursal` tiene
+  nulos.
 
 El detalle por caso y las trayectorias quedan en `evals/resultados/` al correr la
 evaluación. La evaluación corre sin modelos de respaldo, para comparar siempre los mismos
@@ -158,7 +166,12 @@ modelos.
   umbrales a su criterio y nunca encontró la venta atípica plantada en la evaluación.
 - **Critic** ([critic.py](src/analista/agents/critic.py)): primero una verificación sin LLM
   (cada cifra tiene que figurar en el resultado de la consulta que cita; las celdas de una
-  tabla citada, también); si pasa, una revisión con el modelo principal (¿la consulta
+  tabla citada, también). Además, los números se leen del texto tal como están escritos y
+  tienen que coincidir con el resultado hasta su último decimal: la extracción con el modelo
+  chico copia el valor del resultado, así que un número mal copiado en el texto
+  (11.241.222,22 por 11.241.221,22) pasaba como correcto. Revisando las trazas de la
+  evaluación apareció un caso así que se había dado por bueno ("ticket": 99.410,93 en vez de
+  99.409,93). Si pasa, una revisión con el modelo principal (¿la consulta
   responde la pregunta?, ¿se usaron bien las columnas?). Puede devolver el trabajo al Analyst
   una vez. Las respuestas que solo citan consultas de la revisión estándar no pasan por la
   revisión con LLM: esas consultas son correctas por construcción.

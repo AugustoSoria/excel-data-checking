@@ -424,7 +424,9 @@ def _revision_note(current: dict, critic: CriticResult) -> str:
     sqls = "\n".join(f"  {q['query_id']}: {q['sql']}" for q in current["queries"] if q["ok"])
     return (
         "Un revisor rechazó tu intento anterior para esta pregunta. Rehacé el análisis "
-        "corrigiendo lo que señala.\n"
+        "corrigiendo lo que señala. El usuario no ve el intento anterior ni esta revisión: "
+        "escribí la respuesta completa, como si fuera la primera, sin mencionar correcciones, "
+        "errores previos ni al revisor.\n"
         f"Tu respuesta anterior: {current['answer'].respuesta}\n"
         f"Consultas que habías hecho:\n{sqls or '  (ninguna)'}\n"
         f"{critic.feedback()}"

@@ -83,6 +83,10 @@ class Respuesta(BaseModel):
     respuesta: str
     cifras: list[Cifra]
     advertencias: list[str] = Field(default_factory=list)
+    # El texto del Analyst con sus citas [qN], tal como lo escribió. La verificación
+    # determinista lee de acá los números escritos, y el Visualizer las consultas citadas: sin
+    # depender de la extracción con LLM, que puede fallar o "corregir" un número mal copiado.
+    texto_citado: str = ""
 
 
 def _tool(name: str, model: type[BaseModel]) -> dict:
@@ -348,7 +352,7 @@ def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuest
     clean = strip_citations(body)
     cited = cited_ids(text)
     used = [q for q in queries if q["ok"] and q["query_id"] in cited]
-    fallback = Respuesta(respuesta=clean, cifras=[], advertencias=bullets(warnings_text))
+    fallback = Respuesta(respuesta=clean, cifras=[], advertencias=bullets(warnings_text), texto_citado=text)
     if not cited:
         # Sin números citados no hay nada que extraer (p. ej. "no se puede responder").
         return fallback, None, {}
@@ -364,7 +368,8 @@ def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuest
         # Falla suave: la respuesta en texto es válida; se informa que no hay cifras verificables.
         return fallback, error, sum_tokens(replies)
     cifras = ext.cifras + table_cifras(text, used)
-    return Respuesta(respuesta=clean, cifras=cifras, advertencias=ext.advertencias), None, sum_tokens(replies)
+    answer = Respuesta(respuesta=clean, cifras=cifras, advertencias=ext.advertencias, texto_citado=text)
+    return answer, None, sum_tokens(replies)
 
 
 def table_cifras(text: str, queries: list[dict]) -> list[Cifra]:

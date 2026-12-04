@@ -30,7 +30,7 @@ from ..ingest import ingest_file
 from ..profile import profile_tables, render_profiles
 from ..sql_tool import SQLRunner
 from ..tracing import start_tracing
-from .cases import Case, build_cases, grade
+from .cases import Case, build_cases, grade, written_numbers
 from .synthetic import SyntheticDataset, generate
 
 SYSTEMS = ("multi", "base")
@@ -124,7 +124,7 @@ def _from_pipeline(res):
     # Se corrige sobre la respuesta, no sobre el SQL ni las notas de la ingesta.
     for cut in ("\n## Sobre los datos", "\n## Cómo se calculó"):
         md = md.split(cut)[0]
-    values = [c.valor for r in res.results if r["answer"] for c in r["answer"].cifras]
+    values = [vd for r in res.results if r["answer"] for vd in written_numbers(r["answer"].texto_citado)]
     runs = [a["queries"] for a in res.attempts]
     by_model = res.tokens_by_model()
     tokens = (sum(by_model.get("grande", {}).values()), sum(by_model.get("chico", {}).values()))
@@ -137,7 +137,7 @@ def _from_analyst(res):
     if res.answer is None:
         return res.error or "", [], [res.queries], (sum(res.tokens.values()), sum(res.small_tokens.values())), 0, 0
     text = "\n".join([res.answer.respuesta, *res.answer.advertencias])
-    values = [c.valor for c in res.answer.cifras]
+    values = written_numbers(res.answer.texto_citado)
     tokens = (sum(res.tokens.values()), sum(res.small_tokens.values()))
     return text, values, [res.queries], tokens, 0, len(res.uncited)
 

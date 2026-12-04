@@ -15,7 +15,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from ..charts import ChartSpec, candidates
-from .common import invoke_json, sum_tokens
+from .common import cited_ids, invoke_json, sum_tokens
 
 MAX_CHARTS = 3
 
@@ -54,7 +54,12 @@ def choose_charts(question: str, results: list[dict], llm_small: BaseChatModel) 
     for i, r in enumerate(results):
         if not r.get("answer"):
             continue
-        cited = list(dict.fromkeys(c.query_id for c in r["answer"].cifras))
+        # Las consultas citadas en el texto, además de las de las cifras extraídas: si la
+        # extracción falló, la respuesta queda sin cifras pero sus consultas siguen citadas
+        # (caso real: una respuesta de ventas por sucursal quedó sin gráfico).
+        answer = r["answer"]
+        written = sorted(cited_ids(answer.texto_citado), key=lambda q: int(q[1:]))
+        cited = list(dict.fromkeys([*(c.query_id for c in answer.cifras), *written]))
         queries = {q["query_id"]: q for q in r["queries"]}
         for qid in cited:
             if qid in queries:
