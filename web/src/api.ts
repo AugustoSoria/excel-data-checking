@@ -47,6 +47,21 @@ export interface DataSummary {
   sugerencias: string[]
 }
 
+export interface TablePage {
+  tabla: string
+  columnas: Column[]
+  filas: (string | number | boolean | null)[][] // la primera columna es el número de fila
+  total: number
+  desde: number
+}
+
+export interface TableQuery {
+  desde?: number
+  orden?: string | null
+  desc?: boolean
+  buscar?: string
+}
+
 // Eventos de src/analista/demo/events.py y del servidor (plan, report, error).
 export type PipelineEvent =
   | { t: number; type: 'agent_start'; agent: AgentId; subq?: number; total?: number; question?: string; revision?: number }
@@ -108,6 +123,14 @@ export const api = {
     call<{ id: string }>(`/api/sesiones/${sid}/preguntas`, json({ pregunta, revisar_plan })),
   approve: (rid: string, plan: string[] | null) => call<{ ok: boolean }>(`/api/corridas/${rid}/plan`, json({ plan })),
   retry: (rid: string) => call<{ ok: boolean }>(`/api/corridas/${rid}/reintentar`, { method: 'POST' }),
+  table: (sid: string, tabla: string, q: TableQuery, signal?: AbortSignal) => {
+    const p = new URLSearchParams({ desde: String(q.desde ?? 0) })
+    if (q.orden) p.set('orden', q.orden)
+    if (q.desc) p.set('desc', 'true')
+    if (q.buscar?.trim()) p.set('buscar', q.buscar.trim())
+    return call<TablePage>(`/api/sesiones/${sid}/tablas/${encodeURIComponent(tabla)}?${p}`, { signal })
+  },
+  originalUrl: (sid: string) => `/api/sesiones/${sid}/original`,
 }
 
 /** Escucha los eventos de una corrida desde el índice `from`. Devuelve una función para cortar. */

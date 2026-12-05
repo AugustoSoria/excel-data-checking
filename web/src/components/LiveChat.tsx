@@ -2,11 +2,12 @@
 // y después el informe. Abajo, el campo para preguntar.
 
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertCircle, ArrowUp, ChevronDown, FileSpreadsheet, ListChecks, Loader2, PlayCircle, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { AlertCircle, ArrowUp, ChevronDown, FileSpreadsheet, ListChecks, Loader2, PlayCircle, Plus, RotateCcw, Sparkles, Table2, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Column, DataSummary, Info } from '../api'
 import type { Live, Source } from '../useLive'
 import { AgentStage } from './AgentStage'
+import { DataViewer } from './DataViewer'
 import { Logo, Question, Thread, TopBar } from './Chat'
 import { Callout, Report } from './Report'
 
@@ -23,6 +24,8 @@ export function LiveChat({ live, info, onMenu, onPick, onExample }: Props) {
   const [review, setReview] = useState(true)
   const [now, setNow] = useState(() => Date.now())
   const [drag, setDrag] = useState(false)
+  const [viewer, setViewer] = useState(false)
+  const closeViewer = useCallback(() => setViewer(false), [])
   const { data, turns, busy } = live
 
   // Reloj mientras corre (entre evento y evento el tiempo sigue).
@@ -56,7 +59,21 @@ export function LiveChat({ live, info, onMenu, onPick, onExample }: Props) {
           )
         }
       >
-        {data ? <DataScope data={data} /> : <span className="text-ink-3">Sin datos cargados</span>}
+        {data ? (
+          <>
+            <DataScope data={data} />
+            <button
+              type="button"
+              onClick={() => setViewer(true)}
+              title="Ver las filas del archivo para comprobar las respuestas"
+              className="flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:border-line-strong hover:text-ink"
+            >
+              <Table2 className="size-3.5" /> <span className="max-sm:hidden">Ver datos</span>
+            </button>
+          </>
+        ) : (
+          <span className="text-ink-3">Sin datos cargados</span>
+        )}
       </TopBar>
 
       <Thread
@@ -76,7 +93,7 @@ export function LiveChat({ live, info, onMenu, onPick, onExample }: Props) {
         {!data && <EmptyState info={info} loading={live.loading} drag={drag} onPick={onPick} onExample={onExample} />}
 
         {data && turns.length === 0 && (
-          <Suggestions data={data} disabled={!canAsk} onAsk={send} />
+          <Suggestions data={data} disabled={!canAsk} onAsk={send} onView={() => setViewer(true)} />
         )}
 
         {turns.map((t, i) => {
@@ -170,6 +187,7 @@ export function LiveChat({ live, info, onMenu, onPick, onExample }: Props) {
           </p>
         </form>
       </div>
+      <DataViewer open={viewer} sid={live.sid} data={data} onClose={closeViewer} />
     </>
   )
 }
@@ -204,12 +222,18 @@ function EmptyState({ info, loading, drag, onPick, onExample }: { info: Info | n
   )
 }
 
-function Suggestions({ data, disabled, onAsk }: { data: DataSummary; disabled: boolean; onAsk: (q: string) => void }) {
+function Suggestions({ data, disabled, onAsk, onView }: { data: DataSummary; disabled: boolean; onAsk: (q: string) => void; onView: () => void }) {
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex min-h-[45vh] flex-col items-center justify-center text-center">
       <FileSpreadsheet className="size-8 text-analyst" strokeWidth={1.5} />
       <h2 className="mt-3 text-lg font-semibold text-ink">{data.archivo} está listo</h2>
-      <p className="mt-1 text-sm text-ink-3">¿Qué querés saber? Probá con alguna de estas:</p>
+      <p className="mt-1 text-sm text-ink-3">
+        ¿Qué querés saber? Probá con alguna de estas, o{' '}
+        <button type="button" onClick={onView} className="text-analyst underline-offset-2 hover:underline">
+          mirá los datos
+        </button>{' '}
+        primero:
+      </p>
       <div className="mt-5 flex max-w-xl flex-col gap-2">
         {data.sugerencias.slice(0, 3).map((s) => (
           <button
@@ -231,7 +255,7 @@ const TYPE_LABEL: Record<string, string> = {
   integer: 'entero',
   float: 'número',
   date: 'fecha',
-  timestamp: 'fecha y hora',
+  datetime: 'fecha y hora',
   text: 'texto',
   boolean: 'sí/no',
 }

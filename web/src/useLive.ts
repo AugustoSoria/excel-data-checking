@@ -133,7 +133,7 @@ export function useLive(onQuota: () => void) {
   const last = turns.at(-1)
   const busy = !!last && (last.stage.phase === 'running' || last.stage.phase === 'plan')
 
-  return { source, data, loading, error, turns, busy, load, ask, approve, cancel, retry, clear }
+  return { sid, source, data, loading, error, turns, busy, load, ask, approve, cancel, retry, clear }
 }
 
 export type Live = ReturnType<typeof useLive>

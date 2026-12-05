@@ -129,3 +129,40 @@ def test_ejemplos_precalculados(api):
     detail = client.get(f"/api/ejemplos/{examples[0]['id']}").json()
     assert detail["markdown"].startswith("# ")
     assert client.get(f"/api/ejemplos/{examples[0]['id']}/archivos/informe.md").status_code == 200
+
+
+def test_visor_de_datos_y_descarga_del_original(api):
+    client, _ = api
+    sid = client.post("/api/sesiones").json()["id"]
+    assert client.get(f"/api/sesiones/{sid}/tablas/ventas").status_code == 404  # sin datos
+    csv = "Ventas 2025;;\nProducto;Sucursal;Importe\nA;Norte;1.500,50\nB;Sur;20\nC;Norte;11.241.221,22\nTotal;;11.243.241,72\n"
+    tabla = client.post(f"/api/sesiones/{sid}/datos",
+                        files={"archivo": ("Mis ventas.csv", csv.encode("cp1252"))}).json()["tablas"][0]["nombre"]
+
+    page = client.get(f"/api/sesiones/{sid}/tablas/{tabla}").json()
+    assert page["total"] == 3 and [c["nombre"] for c in page["columnas"]] == ["producto", "sucursal", "importe"]
+    assert page["filas"][0] == [1, "A", "Norte", 1500.5]  # limpia: sin título ni fila de Total
+    # Orden por columna, búsqueda de texto y de una cifra escrita como en el informe.
+    ordered = client.get(f"/api/sesiones/{sid}/tablas/{tabla}", params={"orden": "importe", "desc": True}).json()
+    assert [f[1] for f in ordered["filas"]] == ["C", "A", "B"]
+    assert client.get(f"/api/sesiones/{sid}/tablas/{tabla}", params={"buscar": "norte"}).json()["total"] == 2
+    found = client.get(f"/api/sesiones/{sid}/tablas/{tabla}", params={"buscar": "11.241.221,22"}).json()
+    assert found["total"] == 1 and found["filas"][0][1] == "C"
+    assert client.get(f"/api/sesiones/{sid}/tablas/{tabla}", params={"buscar": "50%_"}).json()["total"] == 0
+    # Nada que no sea una tabla o columna de la ingesta llega al SQL.
+    assert client.get(f"/api/sesiones/{sid}/tablas/{tabla}", params={"orden": "importe; DROP"}).status_code == 404
+    assert client.get(f"/api/sesiones/{sid}/tablas/otra").status_code == 404
+
+    original = client.get(f"/api/sesiones/{sid}/original")
+    assert original.status_code == 200 and original.content == csv.encode("cp1252")
+    assert "Mis%20ventas.csv" in original.headers["content-disposition"] or \
+        "Mis ventas.csv" in original.headers["content-disposition"]
+
+
+def test_visor_mientras_corre_una_pregunta(tmp_path):
+    """El visor abre otra conexión a la base mientras la pregunta tiene la suya."""
+    ws = service.Workspace.create(tmp_path)
+    ws.load("ventas.csv", "Producto;Ventas\nA;10\nB;20\n".encode())
+    with ws.runner() as busy:
+        assert busy.run("SELECT 1").ok
+        assert service.table_page(ws, "ventas")["total"] == 2

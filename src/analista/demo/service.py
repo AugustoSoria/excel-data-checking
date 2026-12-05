@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import io
+import re
 import shutil
 import time
 import uuid
@@ -118,6 +119,90 @@ class Workspace:
     def checkpoints(self) -> Path:
         return self.folder / "checkpoints.sqlite"
 
+    @property
+    def source_file(self) -> Path | None:
+        """El archivo tal como se subió (para descargarlo)."""
+        files = list((self.folder / "datos").glob("*")) if self.ingest else []
+        return files[0] if files else None
+
+    def runner(self) -> SQLRunner:
+        """Conexión de solo lectura a la base de la sesión. Siempre con la misma configuración:
+        DuckDB no deja abrir una segunda conexión al mismo archivo con otra, y el visor de datos
+        puede consultar mientras corre una pregunta."""
+        if self.ingest is None:
+            raise ValueError("todavía no hay datos cargados")
+        return SQLRunner(self.ingest.db_path, memory_limit=DUCKDB_MEMORY_LIMIT)
+
+
+# ---------------------------------------------------------------------------
+# Visor de datos
+# ---------------------------------------------------------------------------
+
+PAGE_ROWS = 100
+
+
+def table_page(ws: Workspace, table: str, offset: int = 0, limit: int = PAGE_ROWS,
+               order: str | None = None, desc: bool = False, search: str = "") -> dict:
+    """Una página de una tabla, tal como la consultan los agentes (ya limpia).
+
+    `search`: texto en cualquier columna; si además se lee como número ("11.241.221,22"), busca
+    ese valor en las columnas numéricas, para encontrar una cifra del informe. Los nombres de
+    tabla y de columna se validan contra la ingesta: nunca llegan al SQL sin verificar."""
+    from ..agents.common import parse_number_variants
+
+    info = next((t for t in (ws.ingest.tables if ws.ingest else []) if t.name == table), None)
+    if info is None:
+        raise KeyError(table)
+    cols = [c.name for c in info.columns]
+    if order is not None and order not in cols:
+        raise KeyError(order)
+    q = lambda name: '"' + name.replace('"', '""') + '"'  # noqa: E731
+    where, params = "", []
+    search = search.strip()
+    if search:
+        like = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        conds = [f"CAST({q(c)} AS VARCHAR) ILIKE ? ESCAPE '\\'" for c in cols]
+        params += [like] * len(cols)
+        try:
+            numbers = parse_number_variants(search) if re.fullmatch(r"-?[\d.,\s]+", search) else []
+        except ValueError:
+            numbers = []
+        numeric = [c.name for c in info.columns if c.kind in ("integer", "float")]
+        for n in numbers:
+            for c in numeric:
+                conds.append(f"abs({q(c)} - ?) < 0.005")
+                params.append(n)
+        where = "WHERE " + " OR ".join(conds)
+    sort = f"{q(order)} {'DESC' if desc else 'ASC'} NULLS LAST, rowid" if order else "rowid"
+    limit = max(1, min(limit, PAGE_ROWS))
+    offset = max(0, offset)
+    with ws.runner() as r:
+        total = r.con.execute(f"SELECT count(*) FROM {q(table)} {where}", params).fetchone()[0]
+        rows = r.con.execute(
+            f"SELECT rowid + 1, {', '.join(q(c) for c in cols)} FROM {q(table)} {where} "
+            f"ORDER BY {sort} LIMIT {limit} OFFSET {offset}", params).fetchall()
+    return {
+        "tabla": table,
+        "columnas": [{"nombre": c.name, "original": c.original, "tipo": c.kind, "unidad": c.unit}
+                     for c in info.columns],
+        "filas": [[_json_value(v) for v in row] for row in rows],  # la primera es el número de fila
+        "total": int(total),
+        "desde": offset,
+    }
+
+
+def _json_value(v: object) -> object:
+    if v is None or isinstance(v, (bool, int, str)):
+        return v
+    if isinstance(v, float):
+        return None if v != v else v  # NaN
+    if hasattr(v, "isoformat"):
+        return v.isoformat()
+    try:
+        return float(v)  # Decimal
+    except (TypeError, ValueError):
+        return str(v)
+
 
 def _safe_stem(stem: str) -> str:
     clean = "".join(c if c.isalnum() or c in "-_" else "_" for c in stem)[:40].strip("_")
@@ -181,7 +266,7 @@ def ask(
     cfg = _with_callbacks(config, meter, progress)
     saver = open_checkpointer(ws.checkpoints)
     try:
-        with SQLRunner(ws.ingest.db_path, memory_limit=DUCKDB_MEMORY_LIMIT) as runner:
+        with ws.runner() as runner:
             result = run_pipeline(question, ws.ingest, runner, llm, llm_small, cfg,
                                   checkpointer=saver, approve_plan=approve_plan, thread_id=thread_id)
     finally:
@@ -206,7 +291,7 @@ def resume(
     cfg = _with_callbacks(config, meter, progress)
     saver = open_checkpointer(ws.checkpoints)
     try:
-        with SQLRunner(ws.ingest.db_path, memory_limit=DUCKDB_MEMORY_LIMIT) as runner:
+        with ws.runner() as runner:
             result = resume_pipeline(thread_id, ws.ingest, runner, llm, llm_small, saver, plan=plan, config=cfg)
     finally:
         saver.conn.close()

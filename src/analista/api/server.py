@@ -292,6 +292,29 @@ async def load_data(sid: str, archivo: UploadFile | None = File(None), ejemplo: 
     }
 
 
+@app.get("/api/sesiones/{sid}/tablas/{tabla}")
+def table_rows(sid: str, tabla: str, desde: int = 0, orden: str | None = None, desc: bool = False,
+               buscar: str = "") -> dict:
+    """Visor de datos: una página de la tabla tal como la consultan los agentes."""
+    s = _session(sid)
+    if s.ws.ingest is None:
+        raise HTTPException(404, "Todavía no hay datos cargados.")
+    try:
+        return service.table_page(s.ws, tabla, offset=desde, order=orden, desc=desc, search=buscar[:200])
+    except KeyError:
+        raise HTTPException(404, "No existe esa tabla o columna.") from None
+
+
+@app.get("/api/sesiones/{sid}/original")
+def original_file(sid: str) -> FileResponse:
+    """El archivo tal como se subió (o el de prueba), con su nombre."""
+    s = _session(sid)
+    path = s.ws.source_file
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Todavía no hay datos cargados.")
+    return FileResponse(path, filename=s.ws.source or path.name)
+
+
 # ---------------------------------------------------------------------------
 # Corridas
 # ---------------------------------------------------------------------------
