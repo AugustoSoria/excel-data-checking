@@ -290,7 +290,10 @@ def bullets(text: str) -> list[str]:
 
 def render_queries(
     queries: list[dict], max_rows: int | None = None, with_sql: bool = False, with_purpose: bool = False,
+    extra_rows: dict[str, set[int]] | None = None,
 ) -> str:
+    """`extra_rows`: por consulta, índices de filas que se muestran aunque pasen de `max_rows`
+    (las que contienen las cifras citadas); las salteadas quedan marcadas."""
     parts = []
     for q in queries:
         head = f"[{q['query_id']}]"
@@ -301,10 +304,18 @@ def render_queries(
             head += f"SQL: {q['sql']}\nResultado:"
         elif with_purpose:
             head += f" {q.get('proposito', '')}:"
-        rows = q["rows"] if max_rows is None else q["rows"][:max_rows]
+        all_rows = q["rows"]
+        limit = len(all_rows) if max_rows is None else max_rows
+        keep = sorted(set(range(min(limit, len(all_rows))))
+                      | {i for i in (extra_rows or {}).get(q["query_id"], set()) if i < len(all_rows)})
         lines = [head, " | ".join(q["columns"])]
-        lines += [" | ".join(fmt_value(v) for v in r) for r in rows]
-        if q.get("truncated") or (max_rows is not None and len(q["rows"]) > max_rows):
+        prev = -1
+        for i in keep:
+            if i > prev + 1:
+                lines.append(f"(… {i - prev - 1} filas sin mostrar; la siguiente es la fila {i + 1})")
+            lines.append(" | ".join(fmt_value(v) for v in all_rows[i]))
+            prev = i
+        if q.get("truncated") or prev < len(all_rows) - 1:
             lines.append("(hay más filas)")
         parts.append("\n".join(lines))
     return "\n\n".join(parts)

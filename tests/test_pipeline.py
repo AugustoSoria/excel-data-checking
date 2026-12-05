@@ -105,6 +105,38 @@ def test_numero_mal_copiado_que_la_extraccion_corrige_igual_se_rechaza(data):
     assert "no ve el intento anterior" in retry_prompt and "sin mencionar correcciones" in retry_prompt
 
 
+def test_el_critic_ve_las_filas_de_las_cifras_citadas_aunque_no_esten_entre_las_primeras():
+    """Caso real (patentamientos del DNRPA): 2002 = 101.231 estaba en la fila 27 de una
+    consulta ordenada por total; el revisor veía 15 filas y lo marcó como no respaldado."""
+    from analista.agents.analyst import Respuesta
+    from analista.agents.critic import CRITIC_MAX_ROWS, review
+
+    rows = [[1990 + i, 500_000 - i * 10_000] for i in range(40)]
+    rows[26] = [2002, 101231]
+    query = {"query_id": "q1", "ok": True, "sql": "SELECT anio, total FROM t ORDER BY total DESC",
+             "proposito": "totales por año", "columns": ["anio", "total"], "rows": rows, "truncated": False}
+    text = "En 2002 se patentaron 101.231 autos [q1]."
+    answer = Respuesta(respuesta="En 2002 se patentaron 101.231 autos.", texto_citado=text,
+                       cifras=[Cifra(valor=101231, query_id="q1", descripcion="2002")])
+    llm = ScriptedLLM([as_json(APROBADO)])
+    assert review("¿2002?", "¿2002?", "perfil", answer, [query], llm).approved
+    prompt = llm.calls[0]["messages"][1].content
+    assert "2002 | 101231" in prompt
+    assert f"(… {26 - CRITIC_MAX_ROWS} filas sin mostrar; la siguiente es la fila 27)" in prompt
+    assert prompt.count(" | ") == CRITIC_MAX_ROWS + 2  # encabezado + 15 filas + la citada
+    assert "(hay más filas)" in prompt
+
+
+def test_render_queries_con_filas_extra():
+    from analista.agents.common import render_queries
+
+    q = {"query_id": "q1", "ok": True, "columns": ["n"], "rows": [[i] for i in range(10)]}
+    out = render_queries([q], max_rows=2, extra_rows={"q1": {5, 9, 50}})
+    assert out.split("\n")[1:] == ["n", "0", "1", "(… 3 filas sin mostrar; la siguiente es la fila 6)", "5",
+                                   "(… 3 filas sin mostrar; la siguiente es la fila 10)", "9"]
+    assert render_queries([q], max_rows=2).endswith("1\n(hay más filas)")
+
+
 def test_rechazo_del_critic_llm_y_correccion(data):
     res, llm, _ = run(
         data,

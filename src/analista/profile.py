@@ -42,6 +42,7 @@ class TableProfile:
     columns: list[ColumnProfile]
     sample: list[list[object]]
     warnings: list[str]
+    partial_periods: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -82,7 +83,53 @@ def profile_table(table: TableInfo, runner: SQLRunner) -> TableProfile:
         [_trunc(v) if isinstance(v, str) else v for v in r]
         for r in con.execute(f"SELECT * FROM {t} LIMIT {SAMPLE_ROWS}").fetchall()
     ]
-    return TableProfile(table.name, table.source, table.row_count, cols, sample, list(table.warnings))
+    return TableProfile(table.name, table.source, table.row_count, cols, sample, list(table.warnings),
+                        partial_periods(t, cols, con))
+
+
+# Año y mes en columnas numéricas separadas (así publica el DNRPA, por ejemplo).
+_YEAR_NAME = re.compile(r"(^|_)(anio|ano|a_o|year|ejercicio)(_|$)")
+_MONTH_NAME = re.compile(r"(^|_)(mes|month)(_|$)")
+_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
+          "octubre", "noviembre", "diciembre"]
+
+
+def partial_periods(t: str, cols: list[ColumnProfile], con) -> list[str]:
+    """Años que los datos no cubren enteros, al principio o al final.
+
+    Caso real (patentamientos del DNRPA, de 2000-01 a 2026-11): el informe comparó 2026 con
+    los años completos sin avisar. Nada se lo indicaba: el año y el mes venían en columnas
+    numéricas y el perfil solo mostraba sus mínimos y máximos."""
+    notes = []
+    for c in cols:
+        if c.kind in ("date", "datetime") and c.min and c.max:
+            first, last = str(c.min)[:10], str(c.max)[:10]
+            fy, fm, ly, lm = int(first[:4]), int(first[5:7]), int(last[:4]), int(last[5:7])
+            notes += _year_notes(c.name, fy, fm, ly, lm, f"el primer dato es del {first}",
+                                 f"el último dato es del {last}")
+    years = [c for c in cols if c.kind == "integer" and _YEAR_NAME.search(c.name)
+             and c.min is not None and 1900 <= c.min <= c.max <= 2100]
+    months = [c for c in cols if c.kind == "integer" and _MONTH_NAME.search(c.name)
+              and c.min is not None and 1 <= c.min <= c.max <= 12]
+    if len(years) == 1 and len(months) == 1:
+        y, m = _q(years[0].name), _q(months[0].name)
+        fy, fm, ly, lm = con.execute(
+            f"SELECT min({y}), min({m}) FILTER (WHERE {y} = (SELECT min({y}) FROM {t})), "
+            f"max({y}), max({m}) FILTER (WHERE {y} = (SELECT max({y}) FROM {t})) FROM {t}"
+        ).fetchone()
+        notes += _year_notes(f"{years[0].name} y {months[0].name}", fy, fm, ly, lm,
+                             f"el primer mes es {_MESES[fm - 1]} de {fy}",
+                             f"el último mes es {_MESES[lm - 1]} de {ly}")
+    return notes
+
+
+def _year_notes(where: str, fy: int, fm: int, ly: int, lm: int, first: str, last: str) -> list[str]:
+    notes = []
+    if lm < 12:
+        notes.append(f"{where}: {last}, así que {ly} está incompleto (tiene {lm} de 12 meses).")
+    if fm > 1 and fy != ly:
+        notes.append(f"{where}: {first}, así que {fy} está incompleto (tiene {13 - fm} de 12 meses).")
+    return notes
 
 
 def render_profiles(profiles: list[TableProfile]) -> str:
@@ -111,6 +158,9 @@ def render_profiles(profiles: list[TableProfile]) -> str:
         parts.append(f"Filas de ejemplo (las primeras {len(p.sample)} de {p.row_count}; no son todas):")
         parts.append(" | ".join(c.name for c in p.columns))
         parts += [" | ".join(fmt_value(_iso(v)) for v in r) for r in p.sample]
+        if p.partial_periods:
+            parts.append(PARTIAL_HEADER)
+            parts += [f"- {n}" for n in p.partial_periods]
         if p.warnings:
             parts.append("Advertencias de la ingesta:")
             parts += [f"- {w}" for w in p.warnings]
@@ -120,6 +170,22 @@ def render_profiles(profiles: list[TableProfile]) -> str:
 
 
 _DATA_TAG = re.compile(r"</?\s*datos\s*>", re.IGNORECASE)
+
+PARTIAL_HEADER = "Períodos incompletos (si un resultado los compara con períodos completos, hay que avisarlo):"
+
+
+def partial_period_text(profile_text: str) -> str:
+    """Las líneas de períodos incompletos de un perfil ya armado. Sus números ("11 de 12
+    meses") los calcula el perfil sin LLM: la respuesta puede repetirlos sin citar una consulta."""
+    out, inside = [], False
+    for line in profile_text.splitlines():
+        if line == PARTIAL_HEADER:
+            inside = True
+        elif inside and line.startswith("- "):
+            out.append(line)
+        else:
+            inside = False
+    return "\n".join(out)
 
 
 def _q(ident: str) -> str:

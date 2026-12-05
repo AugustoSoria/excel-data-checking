@@ -47,3 +47,43 @@ def test_filas_de_ejemplo_aclaran_que_son_una_muestra(write_csv, load):
     result, runner = load(write_csv(f"id;monto\n{rows}\n"))
     text = render_profiles(profile_tables(result, runner))
     assert "Filas de ejemplo (las primeras 5 de 12; no son todas):" in text
+
+
+def test_periodo_incompleto_con_anio_y_mes_en_columnas(write_csv, load):
+    # Caso real (DNRPA, de 2000-01 a 2026-11): el informe comparó 2026 con años completos sin avisar.
+    rows = [f"{y};{m};{100 + m}" for y in (2024, 2025) for m in range(1, 13)]
+    rows += [f"2026;{m};{100 + m}" for m in range(1, 12)]
+    result, runner = load(write_csv("anio_inscripcion;mes_inscripcion;cantidad\n" + "\n".join(rows) + "\n"))
+    (p,) = profile_tables(result, runner)
+    assert p.partial_periods == [
+        "anio_inscripcion y mes_inscripcion: el último mes es noviembre de 2026, así que 2026 está "
+        "incompleto (tiene 11 de 12 meses)."]
+    assert "Períodos incompletos" in render_profiles([p])
+
+
+def test_periodo_incompleto_con_fechas(write_csv, load):
+    result, runner = load(write_csv("fecha;monto\n03/06/2025;1\n15/12/2025;2\n15/03/2026;3\n"))
+    (p,) = profile_tables(result, runner)
+    assert p.partial_periods == [
+        "fecha: el último dato es del 2026-03-15, así que 2026 está incompleto (tiene 3 de 12 meses).",
+        "fecha: el primer dato es del 2025-06-03, así que 2025 está incompleto (tiene 7 de 12 meses).",
+    ]
+
+
+def test_anio_completo_no_se_marca(write_csv, load):
+    result, runner = load(write_csv("fecha;monto\n02/01/2025;1\n30/12/2025;2\n"))
+    (p,) = profile_tables(result, runner)
+    assert p.partial_periods == [] and "Períodos incompletos" not in render_profiles([p])
+
+
+def test_los_numeros_del_periodo_incompleto_no_piden_cita(write_csv, load):
+    # Caso real: "corresponde a 11 meses" quedó marcado como número sin verificar.
+    from analista.agents.common import uncited_numbers
+    from analista.profile import partial_period_text
+
+    rows = [f"2025;{m};1" for m in range(1, 13)] + [f"2026;{m};1" for m in range(1, 12)]
+    result, runner = load(write_csv("anio;mes;cantidad\n" + "\n".join(rows) + "\n"))
+    exempt = partial_period_text(render_profiles(profile_tables(result, runner)))
+    assert "11 de 12 meses" in exempt
+    assert uncited_numbers("2026 está incompleto: son 11 meses.", exempt=exempt) == []
+    assert uncited_numbers("2026 está incompleto: son 11 meses.") == ["11"]

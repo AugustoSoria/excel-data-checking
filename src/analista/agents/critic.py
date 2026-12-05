@@ -30,7 +30,7 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, Field, model_validator
 
 from .analyst import Cifra, Respuesta
-from .common import invoke_json, render_queries, sum_tokens, written_figures
+from .common import cited_ids, invoke_json, render_queries, sum_tokens, written_figures
 
 ABS_TOLERANCE = 0.01
 REL_TOLERANCE = 1e-3
@@ -46,7 +46,8 @@ Rechazá SOLO si hay un error que cambia la respuesta:
 distorsionan el resultado, filas contadas dos veces.
 - La respuesta afirma algo que los resultados no respaldan (números distintos, conclusiones \
 exageradas, causas que los datos no demuestran).
-- Omite algo sin lo cual el usuario malinterpretaría el resultado.
+- Omite algo sin lo cual el usuario malinterpretaría el resultado; por ejemplo, compara un \
+período que el perfil marca como incompleto con períodos completos sin avisarlo.
 - Usa una columna como sustituto de un dato que no existe en las tablas (por ejemplo, el \
 precio de venta como si fuera el costo): en ese caso la respuesta correcta es que no se puede \
 calcular.
@@ -59,7 +60,10 @@ orden de los argumentos de una función (en DuckDB es strftime(fecha, formato));
 lógica responde la pregunta.
 Los números se juzgan contra los resultados de las consultas. El perfil muestra solo un \
 resumen y algunas filas de ejemplo: nunca recalcules totales ni busques valores en esas filas \
-como si fueran toda la tabla.
+como si fueran toda la tabla. De cada resultado ves las primeras filas y las que contienen \
+las cifras citadas; "(… N filas sin mostrar)" y "(hay más filas)" marcan filas que no ves. \
+Que un valor no esté a la vista no prueba que falte: sus cifras ya se verificaron contra el \
+resultado completo.
 
 Devolvé solo un objeto JSON:
 {"aprobado": true o false, "problemas": ["..."], "instrucciones": "qué tiene que corregir el \
@@ -173,6 +177,35 @@ _verificacion_determinista = RunnableLambda(
 # Revisión completa
 # ---------------------------------------------------------------------------
 
+MAX_EXTRA_ROWS = 15  # filas con cifras citadas que se agregan por consulta, más allá de las primeras
+
+
+def cited_rows(answer: Respuesta, queries: list[dict]) -> dict[str, set[int]]:
+    """Por consulta, las filas que contienen alguna cifra citada (extraída o escrita en el
+    texto), para mostrárselas al revisor aunque no estén entre las primeras.
+
+    Caso real (patentamientos del DNRPA): la respuesta citaba 2002 = 101.231, que estaba en la
+    fila 27 de una consulta ordenada por total; el revisor veía 15 filas y lo marcó como "no
+    respaldado" aunque era correcto."""
+    wanted: dict[str, list[float]] = {}
+    for c in answer.cifras:
+        if (n := _as_number(c.valor)) is not None:
+            wanted.setdefault(c.query_id, []).append(n)
+    for _, variants, ids in written_figures(answer.texto_citado, min_digits=1):
+        for qid in ids:
+            wanted.setdefault(qid, []).extend(v for v, _ in variants)
+    out: dict[str, set[int]] = {}
+    for q in queries:
+        values = wanted.get(q["query_id"])
+        if not q["ok"] or not values:
+            continue
+        hits = [i for i, row in enumerate(q["rows"]) if i >= CRITIC_MAX_ROWS
+                and any(value_in(v, list(row)) for v in values)]
+        if hits:
+            out[q["query_id"]] = set(hits[:MAX_EXTRA_ROWS])
+    return out
+
+
 def review(
     question: str,
     original_question: str,
@@ -193,7 +226,10 @@ def review(
     by_id = {q["query_id"]: q for q in queries}
     if cited and all(by_id.get(qid, {}).get("preparada") for qid in cited):
         return CriticResult(approved=True, layer="determinista")
+    cited |= cited_ids(answer.texto_citado)  # también si la extracción de cifras falló
     shown = [q for q in queries if q["ok"] and (q["query_id"] in cited or not cited)]
+    rendered = render_queries(shown, max_rows=CRITIC_MAX_ROWS, with_sql=True,
+                              extra_rows=cited_rows(answer, shown))
     context = f"Pregunta: {question}"
     if original_question.strip() != question.strip():
         context += f"\n(Es parte de la pregunta original del usuario: {original_question})"
@@ -202,7 +238,7 @@ def review(
         SystemMessage(CRITIC_PROMPT),
         HumanMessage(
             f"{profile_text}\n\n{context}\n\n"
-            f"Consultas del analista:\n{render_queries(shown, max_rows=CRITIC_MAX_ROWS, with_sql=True) or '(ninguna)'}\n\n"
+            f"Consultas del analista:\n{rendered or '(ninguna)'}\n\n"
             f"Respuesta del analista:\n{answer.respuesta}\n\nAdvertencias del analista:\n{warnings}"
         ),
     ]
