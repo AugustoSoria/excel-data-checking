@@ -68,10 +68,16 @@ class EjecutarSQL(BaseModel):
     ))
     # Para quien lee el informe sin saber SQL (sección "Cómo se calculó"). La escribe el mismo
     # modelo que escribe el SQL, en la misma llamada; el Critic controla que coincidan.
+    # Con una regla abstracta ("qué filas toma, cómo las agrupa...") el modelo escribía solo el
+    # último paso: "Se resta el importe del primer semestre al del segundo", sin decir que antes
+    # suma lo vendido de cada producto en cada semestre. Un ejemplo completo fija el nivel de detalle.
     explicacion: str = Field(default="", description=(
-        "Cómo lo calcula la consulta, en 1 o 2 oraciones para alguien que no sabe SQL y en el "
-        "idioma de la pregunta: qué filas toma (filtros, período), cómo las agrupa y qué suma, "
-        "cuenta, promedia o compara. Sin términos de SQL ni nombres técnicos de columnas."
+        "Cómo lo calcula la consulta, en 1 a 3 oraciones para alguien que no sabe SQL y en el "
+        "idioma de la pregunta. Contá todos los pasos en orden, no solo el último: qué filas toma "
+        "(filtros, período), cómo las agrupa, qué suma, cuenta o promedia, y cómo combina u ordena "
+        "esos totales. Sin términos de SQL ni nombres técnicos de columnas. Ejemplo: \"Suma lo "
+        "vendido por cada producto de enero a junio y, por separado, de julio a diciembre. Después "
+        "resta los dos totales y ordena los productos de mayor a menor aumento.\""
     ))
     sql: str = Field(description="Una sola sentencia SELECT.")
 

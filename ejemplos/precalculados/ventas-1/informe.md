@@ -1,52 +1,54 @@
 # ¿Cómo evolucionaron las ventas mes a mes?
 
+En 2025 las ventas mostraron una marcada volatilidad, con un pico de 3 918 346,11 en junio y el nivel más bajo de 2 021 093,74 en octubre. Los cambios mensuales oscilaron entre una caída del ‑15,46 % (abril) y un aumento del 30,13 % (noviembre). Tras la fuerte subida de junio a julio (‑17,33 %), la tendencia se estabilizó con variaciones modestamente positivas en los últimos meses, culminando en un crecimiento del 15,21 % en diciembre. En conjunto, el año terminó con un nivel de ventas superior al inicio (3 030 087,95 vs 2 923 000,00), evidenciando una recuperación tras la caída de otoño.
+
 ## ¿Cuál fue el importe total de ventas por cada mes del año 2025?
 
-El importe total de ventas por cada mes del año 2025, según la suma de la columna **importe** para cada mes, es:
+Importe total de ventas por cada mes del año 2025:
 
-- Enero: 2 923 000,00  
-- Febrero: 2 920 050,00  
-- Marzo: 2 923 840,40  
-- Abril: 2 471 748,54  
-- Mayo: 3 159 303,16  
-- Junio: 3 918 346,11  
-- Julio: 3 239 463,99  
-- Agosto: 3 345 256,97  
-- Septiembre: 2 509 471,37  
-- Octubre: 2 021 093,74  
-- Noviembre: 2 630 044,32  
-- Diciembre: 3 030 087,95
+| mes | importe total |
+|-----|---------------|
+| 2025‑01‑01 | 2 923 000,00 |
+| 2025‑02‑01 | 2 920 050,00 |
+| 2025‑03‑01 | 2 923 840,40 |
+| 2025‑04‑01 | 2 471 748,54 |
+| 2025‑05‑01 | 3 159 303,16 |
+| 2025‑06‑01 | 3 918 346,11 |
+| 2025‑07‑01 | 3 239 463,99 |
+| 2025‑08‑01 | 3 345 256,97 |
+| 2025‑09‑01 | 2 509 471,37 |
+| 2025‑10‑01 | 2 021 093,74 |
+| 2025‑11‑01 | 2 630 044,32 |
+| 2025‑12‑01 | 3 030 087,95 |
 
 ![Importe total de ventas por mes 2025](grafico_1.png)
 
 ## ¿Cuál fue el porcentaje de variación del importe total de ventas mes a mes?
 
-**Variación porcentual del importe total de ventas mes a mes (2025)**  
+El porcentaje de variación del importe total de ventas mes a mes fue:
 
-| Mes | Importe total | Variación respecto al mes anterior |
-|-----|---------------|------------------------------------|
-| 2025‑01 | 2 923 000,00 | – |
-| 2025‑02 | 2 920 050,00 | **‑0,10 %** |
-| 2025‑03 | 2 923 840,40 | **+0,13 %** |
-| 2025‑04 | 2 471 748,54 | **‑15,46 %** |
-| 2025‑05 | 3 159 303,16 | **+27,82 %** |
-| 2025‑06 | 3 918 346,11 | **+24,03 %** |
-| 2025‑07 | 3 239 463,99 | **‑17,33 %** |
-| 2025‑08 | 3 345 256,97 | **+3,27 %** |
-| 2025‑09 | 2 509 471,37 | **‑24,98 %** |
-| 2025‑10 | 2 021 093,74 | **‑19,46 %** |
-| 2025‑11 | 2 630 044,32 | **+30,13 %** |
-| 2025‑12 | 3 030 087,95 | **+15,21 %** |
+| mes | importe total | variación % |
+|-----|---------------|------------|
+| 2025‑01‑01 | 2 923 000,00 | – |
+| 2025‑02‑01 | 2 920 050,00 | -0,10 % |
+| 2025‑03‑01 | 2 923 840,40 | 0,13 % |
+| 2025‑04‑01 | 2 471 748,54 | -15,46 % |
+| 2025‑05‑01 | 3 159 303,16 | 27,82 % |
+| 2025‑06‑01 | 3 918 346,11 | 24,03 % |
+| 2025‑07‑01 | 3 239 463,99 | -17,33 % |
+| 2025‑08‑01 | 3 345 256,97 | 3,27 % |
+| 2025‑09‑01 | 2 509 471,37 | -24,98 % |
+| 2025‑10‑01 | 2 021 093,74 | -19,46 % |
+| 2025‑11‑01 | 2 630 044,32 | 30,13 % |
+| 2025‑12‑01 | 3 030 087,95 | 15,21 % |
 
-![Variación porcentual mes a mes 2025](grafico_2.png)
+![Variación % mes a mes](grafico_2.png)
 
 ## Advertencias
 
-- Los importes incluyen tanto valores positivos como negativos (por ejemplo, devoluciones), ya que no se aplicó ningún filtro sobre la columna `importe`. Si se desea considerar solo ventas positivas, habría que volver a consultar con `WHERE importe >= 0`.
-- En «¿Cuál fue el importe total de ventas por cada mes del año 2025?», estos números no se pudieron verificar contra una consulta: 0.
-- La variación del primer mes (enero) no se puede calcular porque no hay mes anterior para comparar.
-- Los importes y porcentajes provienen directamente de la suma del campo importe y del cálculo de variación realizado en la consulta SQL; no se aplicaron ajustes adicionales.
-- No se incluyó una conclusión general porque no se pudieron verificar sus cifras.
+- Los importes incluyen tanto ventas positivas como negativas (por ejemplo, devoluciones) porque se suman tal como aparecen en la columna `importe`.
+- No se aplicó ningún filtro adicional; se consideraron todas las filas de la tabla `ventas_2025`.
+- En enero no hay mes anterior, por lo que la variación se muestra como “–”.
 
 ## Sobre los datos
 
@@ -60,7 +62,7 @@ El importe total de ventas por cada mes del año 2025, según la suma de la co
 
 **q1**: Calcular el importe total de ventas por cada mes del año 2025
 
-Se toman todas las filas del año 2025, se agrupa por mes de la fecha y se suman los importes de cada grupo.
+Agrupa todas las filas del año 2025 por mes de la fecha y suma el importe de cada grupo.
 
 Resultado (primeras 5 filas de 12):
 
@@ -73,34 +75,30 @@ Resultado (primeras 5 filas de 12):
 | 2025-05-01T00:00:00 | 3.159.303,16 |
 
 ```sql
-SELECT DATE_TRUNC('month', fecha) AS mes, SUM(importe) AS total_importe
-FROM ventas_2025
-GROUP BY mes
-ORDER BY mes
+SELECT DATE_TRUNC('month', fecha) AS mes, SUM(importe) AS total_importe FROM ventas_2025 GROUP BY mes ORDER BY mes
 ```
 
-**q3**: Calcular el importe total por mes y la variación porcentual respecto al mes anterior
+**q2**: Calcular el importe total de ventas por mes y la variación porcentual respecto al mes anterior
 
-Se agrupan las filas por año y mes de la fecha, se suma el importe de cada grupo y se compara con el mes anterior para obtener la variación porcentual
+Agrupa todas las filas por el año y mes de la fecha, suma el importe de cada grupo y luego, para cada mes a partir del segundo, calcula la diferencia respecto al mes anterior dividido por el importe del mes anterior y lo multiplica por 100. El resultado muestra el mes, el total y la variación porcentual.
 
 Resultado (primeras 5 filas de 12):
 
-| mes | total_importe | total_anterior | variacion_pct |
-| --- | --- | --- | --- |
-| 2025-01 | 2.923.000 | (vacío) | (vacío) |
-| 2025-02 | 2.920.050 | 2.923.000 | -0,10 |
-| 2025-03 | 2.923.840,40 | 2.920.050 | 0,13 |
-| 2025-04 | 2.471.748,54 | 2.923.840,40 | -15,46 |
-| 2025-05 | 3.159.303,16 | 2.471.748,54 | 27,82 |
+| mes | importe_total | variacion_pct |
+| --- | --- | --- |
+| 2025-01-01T00:00:00 | 2.923.000 | (vacío) |
+| 2025-02-01T00:00:00 | 2.920.050 | -0,10 |
+| 2025-03-01T00:00:00 | 2.923.840,40 | 0,13 |
+| 2025-04-01T00:00:00 | 2.471.748,54 | -15,46 |
+| 2025-05-01T00:00:00 | 3.159.303,16 | 27,82 |
 
 ```sql
-SELECT strftime(fecha, '%Y-%m') AS mes,
-       SUM(importe) AS total_importe,
-       LAG(SUM(importe)) OVER (ORDER BY strftime(fecha, '%Y-%m')) AS total_anterior,
-       CASE WHEN LAG(SUM(importe)) OVER (ORDER BY strftime(fecha, '%Y-%m')) IS NULL THEN NULL
-            ELSE (SUM(importe) - LAG(SUM(importe)) OVER (ORDER BY strftime(fecha, '%Y-%m'))) / LAG(SUM(importe)) OVER (ORDER BY strftime(fecha, '%Y-%m')) * 100
+SELECT DATE_TRUNC('month', fecha) AS mes,
+       SUM(importe) AS importe_total,
+       CASE WHEN LAG(SUM(importe)) OVER (ORDER BY DATE_TRUNC('month', fecha)) IS NULL THEN NULL
+            ELSE (SUM(importe) - LAG(SUM(importe)) OVER (ORDER BY DATE_TRUNC('month', fecha))) / LAG(SUM(importe)) OVER (ORDER BY DATE_TRUNC('month', fecha)) * 100
        END AS variacion_pct
 FROM ventas_2025
-GROUP BY strftime(fecha, '%Y-%m')
+GROUP BY DATE_TRUNC('month', fecha)
 ORDER BY mes
 ```
