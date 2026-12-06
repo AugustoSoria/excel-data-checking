@@ -345,14 +345,14 @@ def test_normalize_citations_no_toca_enlaces():
 
 def test_pregunta_exploratoria_usa_la_revision_estandar(data):
     # La revisión estándar ya trae sus consultas: el Analyst no escribe SQL, solo explica.
-    limites = "Límites de Tukey [q5]:\n| columna | Q1 | Q3 |\n|---|---|---|\n| ventas | 15 | 25 |"
+    limites = "Límites de Tukey [q8]:\n| columna | Q1 | Q3 |\n|---|---|---|\n| ventas | 15 | 25 |"
     res, llm, _ = run(
         data,
         big=[
             # Sin revisión con LLM: solo citan consultas preparadas.
             final("No hay filas repetidas [q1]."), as_json(APROBADO),  # sin cifras: sí se revisa
             final("Hay 0 [q2] valores nulos."),
-            final("No hay valores negativos [q4]."), as_json(APROBADO),
+            final("No hay valores negativos [q5]."), as_json(APROBADO),
             final(limites),
             final("Hay 0 [q2] nulos."),  # conclusión
         ],
@@ -367,9 +367,9 @@ def test_pregunta_exploratoria_usa_la_revision_estandar(data):
     # Las consultas venían ejecutadas y no se grafican.
     assert all(q.get("graficable") is False for a in res.attempts for q in a["queries"])
     assert "ya se ejecutaron" in llm.calls[0]["messages"][1].content
-    # Las celdas de la tabla citada se verificaron contra q5.
+    # Las celdas de la tabla citada se verificaron contra q8.
     tukey = res.results[3]
-    assert {(c.valor, c.query_id) for c in tukey["answer"].cifras} == {(15.0, "q5"), (25.0, "q5")}
+    assert {(c.valor, c.query_id) for c in tukey["answer"].cifras} == {(15.0, "q8"), (25.0, "q8")}
     assert tukey["critic"].approved and tukey["critic"].layer == "determinista" and res.charts == []
     assert "SELECT" not in llm.calls[0]["messages"][1].content.split("ya se ejecutaron")[1]
 
@@ -395,7 +395,7 @@ def test_revision_estandar_sin_columnas_numericas():
     from analista.ingest import ColumnInfo, TableInfo
     t = TableInfo("clientes", "c.csv", [ColumnInfo("nombre", "Nombre", "text")], 3)
     checks = standard_review([t])
-    assert [len(c["consultas"]) for c in checks] == [1, 2]  # duplicados; nulos (conteo y filas)
+    assert [len(c["consultas"]) for c in checks] == [1, 3]  # duplicados; nulos (conteo y filas) y categorías raras
 
 
 # ---------------------------------------------------------------------------
@@ -456,7 +456,7 @@ def test_revision_estandar_trae_explicaciones_escritas_a_mano():
     from analista.ingest import ColumnInfo, TableInfo
     t = TableInfo("gastos", "g.csv", [ColumnInfo("rubro", "Rubro", "text"), ColumnInfo("importe", "Importe", "float")], 10)
     consultas = [q for c in standard_review([t]) for q in c["consultas"]]
-    assert len(consultas) == 6
+    assert len(consultas) == 7  # con una sola columna numérica no hay pares que comparar
     for q in consultas:
         assert q["explicacion"] and "SELECT" not in q["explicacion"], q["proposito"]
 
@@ -551,3 +551,74 @@ def test_tabla_con_textos_reformateados_pasa():
          "rows": [["Corrientes 3600", 88, "propiedads antig"]]}
     text = "Extremos [q1]:\n| direccion | antig | columnas_fuera_de_rango |\n|---|---|---|\n| **CORRIENTES 3600** | **88** | propiedads, antig |\n"
     assert verify_table_rows(text, [q]) == []
+
+
+def _review_results(load, write_csv, csv: str) -> dict[str, list]:
+    """Corre la revisión estándar sobre un CSV y devuelve {propósito: filas del resultado}."""
+    from analista.agents.review import standard_review
+
+    ingest, runner = load(write_csv(csv))
+    out = {}
+    for check in standard_review(ingest.tables):
+        for q in check["consultas"]:
+            res = runner.run(q["sql"])
+            assert res.ok, (q["proposito"], res.error)
+            out[q["proposito"]] = [dict(zip(res.columns, r)) for r in res.rows]
+    return out
+
+
+def _csv(header: str, rows: list[str]) -> str:
+    return "\n".join([header, *rows]) + "\n"
+
+
+def _find(results: dict, start: str) -> list:
+    return next(rows for p, rows in results.items() if p.startswith(start))
+
+
+def test_revision_estandar_columnas_que_no_aplicaron_la_conversion(load, write_csv):
+    """Caso real (locales en venta): en 2.024 filas el precio por m² en pesos era igual al de
+    dólares; en las demás, pesos = dólares × la cotización (63 a 82)."""
+    rows = [f"{u};{u * (63 + i % 20)};{i % 7}" for i, u in enumerate(range(1000, 1100))]
+    rows += [f"{u};{u};1" for u in range(2000, 2010)]  # sin convertir
+    out = _review_results(load, write_csv, _csv("usdm2;pesosm2;antig", rows))
+    (par,) = _find(out, "Columnas de")
+    assert (par["columna"], par["suele_ser_columna_por"], par["filas_iguales"]) == ("usdm2", "pesosm2", 10)
+    iguales = next(r for p, r in out.items() if "donde esas columnas son iguales" in p)
+    assert len(iguales) == 10 and iguales[0]["columnas_iguales"] == "usdm2=pesosm2"
+
+
+def test_revision_estandar_no_marca_igualdades_normales(load, write_csv):
+    # importe = precio × cantidad: con cantidad 1 son iguales, y eso está bien (el factor varía).
+    rows = [f"{p};{1 + i % 4};{p * (1 + i % 4)}" for i, p in enumerate(range(100, 300))]
+    out = _review_results(load, write_csv, _csv("precio;cantidad;importe", rows))
+    assert _find(out, "Columnas de") == []
+
+
+def test_revision_estandar_categoria_casi_unica(load, write_csv):
+    rows = ["SI"] * 20 + ["NO"] * 60 + ["S1"]
+    out = _review_results(load, write_csv, _csv("en_galeria;n", [f"{v};{i}" for i, v in enumerate(rows)]))
+    (rara,) = _find(out, "Categorías")
+    assert (rara["columna"], rara["valor"], rara["veces"]) == ("en_galeria", "S1", 1)
+    assert rara["valores_frecuentes"].startswith("NO (60), SI (20)")
+
+
+def test_revision_estandar_extremos_sin_cola_larga_y_los_mas_alejados_primero(load, write_csv):
+    # antig: casi todo 0 y muchos valores altos normales (cola larga). monto: dos extremos.
+    # antig: 60 % en 0, 30 % en 10 y 10 % entre 45 y 94 (Q1 = 0, Q3 = 10: el límite es 40).
+    rows = [f"{(0, 0, 0, 0, 0, 0, 10, 10, 10, 45 + i % 50)[i % 10]};{1000 + i % 50}" for i in range(400)]
+    rows[10] = "0;5000"
+    rows[20] = "0;90000"
+    out = _review_results(load, write_csv, _csv("antig;monto", rows))
+    limites = {r["columna"]: r for r in _find(out, "Límites")}
+    assert limites["antig"]["se_listan"] == "no: cola larga" and limites["monto"]["se_listan"] == "sí"
+    extremos = next(r for p, r in out.items() if "fuera de los límites" in p)
+    assert [r["monto"] for r in extremos] == [90000, 5000]
+    assert all(r["columnas_fuera_de_rango"] == "monto" for r in extremos)
+
+
+def test_el_critic_no_recibe_el_sql_de_las_consultas_preparadas():
+    from analista.agents.common import render_queries
+
+    q = {"query_id": "q1", "ok": True, "proposito": "p", "sql": "SELECT larguísimo", "columns": ["n"], "rows": [[1]]}
+    assert "SELECT larguísimo" in render_queries([q], with_sql=True)
+    assert "SELECT larguísimo" not in render_queries([{**q, "preparada": True}], with_sql=True)

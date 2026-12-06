@@ -169,7 +169,16 @@ modelos.
   ([review.py](src/analista/agents/review.py)), con consultas armadas a partir de las columnas
   (filas duplicadas, nulos, negativos y valores extremos con la regla de Tukey a 3·IQR) que
   se ejecutan antes del Analyst. Cuando el LLM improvisaba esas consultas, elegía columnas y
-  umbrales a su criterio y nunca encontró la venta atípica plantada en la evaluación.
+  umbrales a su criterio y nunca encontró la venta atípica plantada en la evaluación. Con
+  datos reales se sumaron tres cosas:
+  - **Columnas que no aplicaron una conversión**: dos columnas donde una suele ser la otra por
+    un factor estable (una cotización) pero que en algunas filas son iguales. En los locales en
+    venta de CABA, el precio por m² en pesos era igual al de dólares en 2.024 filas.
+  - **Categorías casi únicas** en columnas de pocos valores: "S1" entre "SI" y "NO".
+  - **Extremos sin cola larga**: una columna donde más del 3 % de las filas queda fuera de los
+    límites no se lista, porque eso no es un error sino una distribución con muchos valores altos
+    normales. La antigüedad de los locales, casi siempre 0, marcaba 705 locales de 45 años
+    o más. Las filas se ordenan por cuánto se alejan del límite.
 - **Critic** ([critic.py](src/analista/agents/critic.py)): primero una verificación sin LLM
   (cada cifra tiene que figurar en el resultado de la consulta que cita; las celdas de una
   tabla citada, también, y cada fila de la tabla tiene que ser una fila del resultado, con sus

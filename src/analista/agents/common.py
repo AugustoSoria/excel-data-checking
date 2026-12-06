@@ -334,7 +334,10 @@ def render_queries(
             head += f" propósito: {q.get('proposito', '')}\n"
             if q.get("explicacion"):
                 head += f"explicación para el usuario: {q['explicacion']}\n"
-            head += f"SQL: {q['sql']}\nResultado:"
+            # Las consultas de la revisión estándar las arma el código y son correctas por
+            # construcción: su SQL (largo, con expresiones por columna) no aporta a la revisión.
+            sql = "(armada por el sistema para la revisión estándar)" if q.get("preparada") else q["sql"]
+            head += f"SQL: {sql}\nResultado:"
         elif with_purpose:
             head += f" {q.get('proposito', '')}:"
         all_rows = q["rows"]
