@@ -78,6 +78,12 @@ def is_per_day_limit(e: BaseException) -> bool:
     return getattr(e, "status_code", None) == 429 and bool(re.search(r"per day|\b(TPD|RPD)\b", str(e)))
 
 
+def is_request_too_large(e: BaseException) -> bool:
+    """413 de Groq: un solo pedido supera los tokens por minuto del plan (8.000 en el gratuito
+    para gpt-oss-120b). Reintentar no sirve: hay que mandar menos."""
+    return getattr(e, "status_code", None) == 413
+
+
 # ---------------------------------------------------------------------------
 # Construcción
 # ---------------------------------------------------------------------------

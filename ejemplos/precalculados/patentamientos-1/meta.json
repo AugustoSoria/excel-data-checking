@@ -1,0 +1,9 @@
+{
+  "dataset": "patentamientos",
+  "pregunta": "¿Cómo evolucionaron los patentamientos por año?",
+  "fecha": "2026-12-06",
+  "modelo": "openai/gpt-oss-120b",
+  "tokens": 8544,
+  "segundos": 17.5,
+  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/b2eac04a0ee6db981373264d8edd75c6"
+}

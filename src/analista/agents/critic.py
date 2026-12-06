@@ -21,6 +21,8 @@ revisada": un revisor que falla no debe impedir responder, pero el informe lo di
 from __future__ import annotations
 
 import math
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -30,7 +32,8 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import BaseModel, Field, model_validator
 
 from .analyst import Cifra, Respuesta
-from .common import cited_ids, invoke_json, render_queries, sum_tokens, written_figures
+from .common import (CITATION, cell_number, cited_ids, cited_table_rows, column_key, invoke_json, render_queries,
+                     sum_tokens, written_figures)
 
 ABS_TOLERANCE = 0.01
 REL_TOLERANCE = 1e-3
@@ -114,12 +117,78 @@ def verify_figures(cifras: list[Cifra], queries: list[dict]) -> list[str]:
             problems.append(f"La cifra {c.valor!r} ({c.descripcion}) cita {c.query_id}, que no existe o falló.")
             continue
         cells = [v for row in q["rows"] for v in row]
-        if not value_in(c.valor, cells):
+        if not value_in(c.valor, cells) and not _is_row_count(c.valor, q):
             problems.append(
                 f"La cifra {c.valor!r} ({c.descripcion}) no figura en el resultado de {c.query_id}. "
                 "Si es un cálculo (porcentaje, diferencia, promedio, suma), hacelo en SQL y citá esa consulta."
             )
     return problems
+
+
+def _is_row_count(value: object, query: dict) -> bool:
+    """Cuántas filas devolvió la consulta también es un dato de su resultado: "no hay filas con
+    negativos: 0". Caso real (locales en venta): ese 0 se rechazó porque no figuraba en ninguna
+    celda (la consulta no devolvió filas), y el reintento costó varias consultas y miles de tokens."""
+    n = _as_number(value)
+    return n is not None and not query.get("truncated") and n == len(query["rows"])
+
+
+def verify_table_rows(text: str, queries: list[dict]) -> list[str]:
+    """Cada fila de una tabla citada tiene que ser una fila del resultado: sus números, en las
+    columnas que se llaman igual que en la consulta, tienen que estar juntos en una misma fila.
+
+    Comprobar cada celda por separado no alcanza. Caso real (locales en venta): el Analyst copió
+    la tabla de duplicados con una columna corrida (la comuna, 14, quedó en "veces"); cada número
+    figuraba en algún lugar del resultado y la tabla pasó la verificación."""
+    by_id = {q["query_id"]: q for q in queries if q["ok"]}
+    problems = []
+    for ids, header, rows in cited_table_rows(text):
+        cited = [by_id[i] for i in ids if i in by_id]
+        maps = []  # por consulta: posición en la tabla → posición en el resultado
+        for q in cited:
+            cols = {column_key(c): j for j, c in enumerate(q["columns"])}
+            maps.append((q, {i: cols[column_key(h)] for i, h in enumerate(header) if column_key(h) in cols}))
+        bad, checked = [], 0
+        for row in rows:
+            numbers = {i: v for i, cell in enumerate(row) if (v := cell_number(cell)) is not None}
+            # Los textos también: con pocas columnas numéricas, una fila mal copiada coincidía con
+            # otra ("PASTEUR 700 | 3" pasaba por la fila de ARMENIA 2031, que tiene veces = 3).
+            texts = {i: _text_key(cell) for i, cell in enumerate(row) if i not in numbers and _text_key(cell)}
+            checks = [(q, {i: j for i, j in m.items() if i in numbers or i in texts}) for q, m in maps]
+            checks = [(q, m) for q, m in checks if any(i in numbers for i in m)]
+            if not checks:
+                continue  # ninguna columna numérica se reconoce: queda la verificación por celda
+            checked += 1
+            if not any(_row_in(numbers, texts, m, q["rows"]) for q, m in checks):
+                bad.append((row, max(checks, key=lambda qm: len(qm[1]))))
+        if bad:
+            # Un aviso por tabla (no uno por fila): vuelve al Analyst en la nota de revisión.
+            row, (q, m) = bad[0]
+            shown = ", ".join(f"{CITATION.sub('', header[i]).strip()}: {row[i]}" for i in m)
+            problems.append(
+                f"En la tabla que cita {', '.join(ids)}, {len(bad)} de {checked} filas no coinciden con "
+                f"ninguna fila de {q['query_id']}; por ejemplo «{' | '.join(row)[:100]}» ({shown}). "
+                "Copiá cada fila del resultado con sus valores en las mismas columnas.")
+    return problems
+
+
+def _row_in(numbers: dict[int, list[float]], texts: dict[int, str], colmap: dict[int, int],
+            result_rows: list[list]) -> bool:
+    def same(i: int, cell: object) -> bool:
+        if i in numbers:
+            return any(value_in(v, [cell]) for v in numbers[i])
+        # Solo textos del resultado: una fecha (2025-05-01) se puede escribir con otro formato.
+        return not isinstance(cell, str) or texts[i] == _text_key(cell)
+
+    return any(all(same(i, r[j]) for i, j in colmap.items()) for r in result_rows)
+
+
+def _text_key(cell: str) -> str:
+    """Texto comparable: sin markdown, mayúsculas ni tildes; "NULL" y vacío no cuentan."""
+    plain = unicodedata.normalize("NFKD", CITATION.sub("", cell).strip().strip("*_` "))
+    # Sin puntuación: "propiedads antig" en el resultado y "propiedads, antig" en la tabla son lo mismo.
+    plain = " ".join(re.sub(r"[^a-z0-9]+", " ", plain.encode("ascii", "ignore").decode().lower()).split())
+    return "" if plain in ("", "null", "none", "vacio") else plain
 
 
 def verify_written(text: str, queries: list[dict]) -> list[str]:
@@ -130,10 +199,13 @@ def verify_written(text: str, queries: list[dict]) -> list[str]:
     Es lo que `verify_figures` no puede ver: compara lo que extrajo el modelo chico, que copia
     el valor del resultado (no el del texto), con una tolerancia pensada para redondeos (0,1 %:
     en 11 millones, ±11.000). Caso real: una cifra mal copiada pasó la capa determinista."""
-    by_id = {q["query_id"]: [v for row in q["rows"] for v in row] for q in queries if q["ok"]}
+    ok = {q["query_id"]: q for q in queries if q["ok"]}
+    by_id = {qid: [v for row in q["rows"] for v in row] for qid, q in ok.items()}
     problems = []
     for raw, variants, ids in written_figures(text):
         cells = [abs(n) for qid in ids for c in by_id.get(qid, []) if (n := _as_number(c)) is not None]
+        if any(_is_row_count(v, ok[qid]) for v, _ in variants for qid in ids if qid in ok):
+            continue
         if not any(abs(abs(v) - c) <= 10 ** -dec + 1e-9 for v, dec in variants for c in cells):
             problems.append(f"El número {raw} (citado con {', '.join(ids)}) no figura así en el resultado "
                             "de esa consulta. Copiá el valor exacto del resultado.")
@@ -168,7 +240,8 @@ def _close(a: float, b: float) -> bool:
 
 # Envuelta en un Runnable con nombre para que aparezca como un paso propio en las trazas.
 _verificacion_determinista = RunnableLambda(
-    lambda d: verify_figures(d["cifras"], d["queries"]) + verify_written(d["texto"], d["queries"]),
+    lambda d: (verify_figures(d["cifras"], d["queries"]) + verify_written(d["texto"], d["queries"])
+               + verify_table_rows(d["texto"], d["queries"])),
     name="verificacion_determinista",
 )
 

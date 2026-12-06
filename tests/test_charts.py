@@ -47,7 +47,6 @@ def test_candidatos_segun_la_forma_del_resultado():
     q("q1", ["total"], [[60]]),                                    # una sola columna
     q("q1", ["rubro", "total"], [["A", 1]]),                       # una sola fila
     q("q1", ["rubro", "total"], [["A", 1], ["A", 2]]),             # categorías repetidas: filas sueltas
-    q("q1", ["rubro", "total"], [[f"c{i}", i] for i in range(30)]),  # demasiadas barras
     q("q1", ["rubro", "total"], [["A", 1], ["B", 2]], truncated=True),  # resultado incompleto
     q("q1", ["rubro", "total"], [["A", 1], ["B", 2]], ok=False),
     # Listado de filas sueltas (caso real: fechas distintas por casualidad, sin agregar).
@@ -217,3 +216,30 @@ def test_pdf_con_codigo_en_negrita_y_cursiva(tmp_path):
     out = tmp_path / "informe.pdf"
     markdown_to_pdf("# T\n\nVer **`q7`**, *`q8`* y ***`q9`***.\n", tmp_path, out)
     assert out.stat().st_size > 1000
+
+
+def test_mas_de_20_categorias_grafica_las_primeras(tmp_path):
+    """Caso real: 50 barrios y 24 provincias quedaban sin gráfico."""
+    from analista.charts import _shown_rows
+
+    rows = [[f"barrio {i}", 100 - i] for i in range(50)]
+    ordered = q("q1", ["barrio", "precio"], rows, sql="SELECT barrio, avg(p) FROM t GROUP BY 1 ORDER BY 2 DESC")
+    (spec,) = candidates(ordered)
+    assert spec.tipo == "barras" and spec.primeras == 20 and "(primeros 20)" in spec.titulo
+    assert "las primeras 20 de 50 filas" in spec.describe(ordered)
+    assert [r[0] for r in _shown_rows(spec, ordered, 1)] == [f"barrio {i}" for i in range(20)]
+    # Sin ORDER BY, las de mayor valor.
+    unordered = q("q1", ["barrio", "precio"], list(reversed(rows)))
+    assert [r[1] for r in _shown_rows(candidates(unordered)[0], unordered, 1)][:2] == [100, 99]
+    assert render_png(spec, ordered, tmp_path / "b.png").exists()
+
+
+def test_columna_de_anios_es_un_eje_de_tiempo(tmp_path):
+    """Caso real: patentamientos por año (anio entero) quedaba sin gráfico."""
+    query = q("q1", ["anio", "total"], [[2000 + i, 1000 + i * 10] for i in range(27)])
+    (spec,) = candidates(query)
+    assert (spec.tipo, spec.x, spec.y, spec.primeras) == ("linea", "anio", "total", 0)
+    assert render_png(spec, query, tmp_path / "a.png").exists()
+    # Un entero cualquiera no es un año, y un año fuera de rango tampoco.
+    assert candidates(q("q1", ["cantidad", "total"], [[2000 + i, i] for i in range(5)])) == []
+    assert candidates(q("q1", ["anio", "total"], [[i, i] for i in range(5)])) == []

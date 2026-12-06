@@ -171,7 +171,10 @@ def render_profiles(profiles: list[TableProfile]) -> str:
 
 _DATA_TAG = re.compile(r"</?\s*datos\s*>", re.IGNORECASE)
 
-PARTIAL_HEADER = "Períodos incompletos (si un resultado los compara con períodos completos, hay que avisarlo):"
+# La regla va acá y no en las instrucciones fijas del Analyst: ahí la leía en todas las preguntas
+# y agregaba advertencias como "2025 está completo" aunque no viniera al caso.
+PARTIAL_HEADER = ("Períodos incompletos (si un resultado pone uno de estos períodos junto a períodos "
+                  "completos, avisalo en las advertencias: si no, parece una caída):")
 
 
 def partial_period_text(profile_text: str) -> str:

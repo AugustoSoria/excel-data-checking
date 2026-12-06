@@ -17,6 +17,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..charts import ChartSpec
+from ..llm import is_request_too_large
 from ..sql_tool import fmt_value
 from .analyst import Respuesta, structure_answer
 from .common import normalize_citations, sum_tokens, text_of, uncited_numbers
@@ -170,7 +171,9 @@ def _warnings(results: list[dict], report: ReportResult) -> list[str]:
                     for p in critic.problems]
         elif critic and critic.layer == "sin_revisar":
             out.append(f"La respuesta a «{r['question']}» no pudo ser revisada.")
-    if report.conclusion_error:
+    if report.conclusion_error == TOO_LARGE:
+        out.append("No se incluyó una conclusión general: las respuestas eran demasiado largas para resumirlas.")
+    elif report.conclusion_error:
         out.append("No se incluyó una conclusión general porque no se pudieron verificar sus cifras.")
     return list(dict.fromkeys(w.strip() for w in out if w.strip()))  # sin duplicados, en orden
 
@@ -186,14 +189,34 @@ def _cited_queries(results: list[dict], report: ReportResult) -> list[dict]:
     return [by_id[i] for i in dict.fromkeys(ids) if i in by_id]
 
 
+MAX_CONCLUSION_ANSWER_CHARS = 1200  # por subpregunta
+TOO_LARGE = "el pedido para la conclusión superó el máximo del proveedor"
+MAX_CONCLUSION_FIGURES = 12          # por subpregunta
+
+
 def _conclusion(question, answered, llm, llm_small, report: ReportResult) -> str | None:
+    # Cada respuesta recortada y sus cifras principales, sin las celdas de las tablas: para
+    # sintetizar alcanza. Caso real (locales en venta, "¿hay algo raro?"): las 4 respuestas
+    # completas, con sus tablas de filas y cada celda como cifra, superaron los 8.000 tokens por
+    # pedido de Groq en el plan gratuito y la corrida falló en el último paso.
     parts = []
     for r in answered:
-        cifras = "\n".join(f"  - {c.descripcion}: {c.valor} [{c.query_id}]" for c in r["answer"].cifras)
-        parts.append(f"Subpregunta: {r['question']}\nRespuesta: {r['answer'].respuesta}\nCifras:\n{cifras or '  (ninguna)'}")
+        main = [c for c in r["answer"].cifras if not c.descripcion.startswith("celda de tabla")]
+        cifras = "\n".join(f"  - {c.descripcion}: {c.valor} [{c.query_id}]" for c in main[:MAX_CONCLUSION_FIGURES])
+        text = r["answer"].respuesta
+        if len(text) > MAX_CONCLUSION_ANSWER_CHARS:
+            text = text[:MAX_CONCLUSION_ANSWER_CHARS].rstrip() + " (…)"
+        parts.append(f"Subpregunta: {r['question']}\nRespuesta: {text}\nCifras:\n{cifras or '  (ninguna)'}")
     prompt = [SystemMessage(CONCLUSION_PROMPT),
               HumanMessage(f"Pregunta del usuario: {question}\n\n" + "\n\n".join(parts))]
-    reply = llm.invoke(prompt)
+    try:
+        reply = llm.invoke(prompt)
+    except Exception as e:  # noqa: BLE001 - solo el pedido demasiado grande se tolera
+        if not is_request_too_large(e):
+            raise
+        # La conclusión es opcional: sin ella, el informe sigue (con las respuestas verificadas).
+        report.conclusion_error = TOO_LARGE
+        return None
     report.tokens = sum_tokens([reply])
     text = normalize_citations(text_of(reply).strip())
     if not text:

@@ -2,7 +2,8 @@
 
 Los informes precalculados se generan con `python -m analista.demo.precompute` y se guardan
 en el repo (ejemplos/precalculados/): la demo los muestra sin gastar tokens, con un enlace a
-su traza pública en Langfuse. Los dos datasets son propios (sin problemas de licencia).
+su traza pública en Langfuse. Gastos es propio; locales y patentamientos son datos abiertos
+del Gobierno de la Ciudad de Buenos Aires y del DNRPA (se citan en la descripción).
 """
 
 from __future__ import annotations
@@ -39,11 +40,18 @@ DATASETS = (
         ("¿Hay algo raro en estos gastos?", "¿Cuánto se gastó por rubro?"),
     ),
     Dataset(
-        "ventas", "Ventas 2025 de una cadena de electrodomésticos",
-        "353 ventas sintéticas de 4 sucursales y 5 productos, con estacionalidad, inflación y "
-        "anomalías plantadas a propósito (las mismas de la evaluación).",
-        "ventas_2025.csv",
-        ("¿Cómo evolucionaron las ventas mes a mes?", "¿Qué producto creció más en el segundo semestre?"),
+        "locales", "Locales en venta en CABA (2020)",
+        "6.575 avisos de locales en venta por barrio y trimestre, con precio en dólares y en pesos. "
+        "Datos abiertos del Gobierno de la Ciudad de Buenos Aires, con errores reales de la fuente.",
+        "locales_en_venta_2020.csv",
+        ("¿Hay algo raro en estos datos?", "¿En qué barrios es más caro el metro cuadrado en dólares?"),
+    ),
+    Dataset(
+        "patentamientos", "Patentamientos de autos (2000-2026)",
+        "Inscripciones iniciales de automotores por provincia y mes, de enero de 2000 a noviembre "
+        "de 2026. Datos abiertos del DNRPA (datos.jus.gob.ar); 2026 está incompleto.",
+        "patentamientos_2000_2026.csv",
+        ("¿Cómo evolucionaron los patentamientos por año?", "¿Qué provincias tuvieron más patentamientos en 2025?"),
     ),
 )
 

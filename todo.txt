@@ -1,0 +1,97 @@
+PENDIENTES (al 05/12/2026)
+
+Hecho: las 4 corridas grabadas reproducen la animación de los agentes y "Cómo se calculó"
+explica cada consulta en palabras.
+
+SIN COMMITEAR
+- La explicación con todos los pasos (src/analista/agents/analyst.py) y ventas-1 regenerada
+  con ella.
+
+DE LA PRUEBA CON DATOS REALES (03/12, CSV de patentamientos del DNRPA, datos.jus.gob.ar)
+Todas las cifras salieron bien, pero:
+A. HECHO (05/12): el Critic veía solo 15 filas por consulta y marcó como "no respaldado"
+   2002 = 101.231, que estaba en la fila 27. Ahora ve además las filas con las cifras citadas
+   (hasta 15 más por consulta), con marcas de las filas salteadas, y el prompt le aclara que
+   un valor fuera de la vista no es un error. Falta confirmarlo con el CSV del DNRPA.
+B. HECHO (05/12): no advertía un período incompleto (el archivo llega a noviembre de 2026 y
+   el informe puso 2026 junto a los años completos). El perfil ahora detecta los años
+   incompletos, en columnas de fecha o en pares año + mes, y el Analyst y el Critic tienen
+   la regla de avisarlo. Probado con el CSV del DNRPA: la respuesta advierte que 2026 tiene
+   11 meses y que puede parecer una caída.
+
+DE LA DEMO
+00. (06/12) locales-1 generada pero NO publicar: tenía una tabla copiada con una columna
+   corrida (ya se detecta), un "0 filas" rechazado de más (ya se acepta), una afirmación falsa
+   de nulos (punto 8) y extremos falsos sin la anomalía real (punto 9: en 2.024 de 2.025
+   filas del primer trimestre pesosm2 = usdm2). Regenerarla después de decidir 8 y 9:
+     uv run python -m analista.demo.precompute --datasets locales --rehacer
+   (rehace también locales-2; ~80.000 tokens)
+0. URGENTE (cupo diario de Groq agotado el 05/12): terminar los archivos de prueba nuevos.
+   - Generar locales-1 ("¿Hay algo raro en estos datos?"), que falló 3 veces con el error 413
+     (un pedido de más de 8.000 tokens, el máximo de Groq en el plan gratuito). Ya se recortaron
+     el contexto, la nota de revisión y la conclusión; falta confirmarlo con la corrida.
+     Después regenerar las otras 3 (sacar la regla de períodos de las instrucciones fijas
+     cambió el texto de las advertencias):
+       uv run python -m analista.demo.precompute --datasets locales,patentamientos --rehacer
+   - Mirar en la traza de locales-1 por qué la verificación determinista rechazó la tercera
+     subpregunta (¿error real o falso positivo de la verificación de números escritos?).
+   - Arreglo de fondo pendiente: ningún agente controla el tamaño de lo que manda. Conviene un
+     presupuesto por pedido (estimar los tokens antes de llamar y recortar resultados o
+     borradores viejos si se pasa), en vez de recortar caso por caso.
+1. Regenerar gastos-1, gastos-2 y ventas-2: siguen con la explicación pobre (por ejemplo,
+   "Se resta el importe del primer semestre al del segundo..."). Gasta tokens de Groq.
+     uv run python -m analista.demo.precompute --rehacer --datasets gastos
+     uv run python -m analista.demo.precompute --rehacer --datasets ventas
+   (el de ventas rehace también ventas-1)
+2. Modelo en curso: la línea de estado muestra "Analyst · gpt-oss-20b" cuando el Analyst
+   trabaja con el 120b (el 20b solo extrae las cifras). Arreglo propuesto: evento llm_start
+   en events.py y, para las grabaciones sin ese evento, deducirlo en la web.
+3. Protecciones para el cupo de Groq (propuestas, sin hacer):
+   - caché del LLM en desarrollo, activada por variable de entorno;
+   - modo sin tokens: el servidor reproduce una corrida grabada como si fuera en vivo;
+   - que --rehacer saltee lo ya regenerado ese día.
+4. Probar en vivo la interfaz nueva de punta a punta:
+   - aprobar y editar el plan;
+   - varias preguntas seguidas;
+   - el reintento;
+   - un archivo propio;
+   - la vista de celular;
+   - "Cómo se calculó" en la web;
+   - el visor de datos (botón "Ver datos"): orden, búsqueda de una cifra del informe,
+     páginas, varias hojas de un Excel, descarga del original y la vista de celular. La API
+     está probada; la interfaz no se pudo ver en el navegador.
+   - Posible agregado: el visor no está en las corridas grabadas (no tienen sesión); se
+     podría abrir con el archivo de prueba de esa corrida.
+
+DEPLOY EN RENDER
+5. Los contadores de uso se borran cada vez que la instancia gratuita se duerme o reinicia
+   (el disco no persiste): el límite diario por IP y el presupuesto global de tokens vuelven
+   a cero. El presupuesto es lo que protege el cupo de Groq. Como Render la duerme a los 15
+   minutos sin visitas, pasa varias veces por día: hoy solo protege el corte diario de Groq.
+   Arreglo de fondo: guardar los contadores en una base externa gratis (Turso o Neon).
+   Conviene hacerlo antes de difundir el link.
+6. Comprobar en producción que el límite por IP distingue visitantes (la IP sale de
+   X-Forwarded-For; si se lee mal, todos comparten el mismo límite). Desde una IP ya se vio
+   que cuenta por la IP real y no por la del proxy de Render; falta probar desde otro
+   dispositivo: abrir la demo en el celular con datos móviles (sin wifi) y ver que diga 3
+   preguntas restantes.
+7. Verificar en producción los arreglos recientes, con una pregunta real después del push
+   (unos 15.000 tokens):
+   - que la respuesta no mencione correcciones ("← valor corregido según la consulta");
+   - que salga el gráfico aunque falle la extracción de cifras (ventas por sucursal);
+   - que la verificación de números escritos no rechace respuestas correctas.
+
+DEL ANÁLISIS (para después)
+8. Critic más barato para las respuestas de la revisión estándar (limitación del README).
+9. Revisión estándar con ejemplos/pedidos_tienda.csv:
+   - no detecta la fecha futura (10433, 15/03/2027);
+   - no detecta el total que no cierra (cantidad x precio + envío, 10121);
+   - marca como extremos pedidos normales de 3 o 4 termos.
+
+MENOR
+- Dos avisos del lint en web/src/useReplay.ts (setState dentro de un efecto).
+- La imagen Docker pesa 1,3 GB.
+- Los tests de la evaluación mandan trazas reales a Langfuse si el .env tiene las keys.
+- Los informes muestran los miles con espacio ("963 598") en vez de punto.
+
+Orden sugerido: A, 5, 1 y 2.

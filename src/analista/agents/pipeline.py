@@ -410,15 +410,30 @@ def _context(state: PipelineState, subq: str) -> str | None:
     parts = []
     if subq.strip() != state["question"].strip():
         parts.append(f"Esta pregunta es parte de una más amplia del usuario: {state['question']}")
+    # Las respuestas anteriores, recortadas. En la revisión estándar no van: cada chequeo es
+    # independiente. Caso real (locales en venta, 12 columnas): las tres respuestas anteriores
+    # completas, con sus tablas de filas, llevaron el pedido de la cuarta a más de 8.000 tokens,
+    # el máximo por pedido de Groq en el plan gratuito, y la pregunta falló.
     previous = [r for r in state.get("results", []) if r["answer"]]
-    if previous:
+    if previous and not state.get("preloaded"):
         parts.append("Respuestas ya obtenidas (podés usarlas como contexto, pero citá solo tus consultas):")
-        parts += [f"- {r['question']}: {r['answer'].respuesta}" for r in previous]
+        parts += [f"- {r['question']}: {_clip(r['answer'].respuesta, MAX_CONTEXT_ANSWER_CHARS)}" for r in previous]
     if state.get("feedback"):
         parts.append(state["feedback"])
     if not parts:
         return None
     return "Contexto (no es parte de los datos):\n" + "\n".join(parts)
+
+
+MAX_CONTEXT_ANSWER_CHARS = 600
+# La respuesta rechazada que vuelve al Analyst. Caso real (locales en venta): un borrador de
+# 4.600 caracteres con tablas de filas, completo en la nota de revisión, llevó el pedido cerca
+# del máximo de Groq. Los problemas señalados van siempre completos.
+MAX_REVISION_ANSWER_CHARS = 1500
+
+
+def _clip(text: str, n: int) -> str:
+    return text if len(text) <= n else text[:n].rstrip() + " (…)"
 
 
 def _revision_note(current: dict, critic: CriticResult) -> str:
@@ -428,7 +443,7 @@ def _revision_note(current: dict, critic: CriticResult) -> str:
         "corrigiendo lo que señala. El usuario no ve el intento anterior ni esta revisión: "
         "escribí la respuesta completa, como si fuera la primera, sin mencionar correcciones, "
         "errores previos ni al revisor.\n"
-        f"Tu respuesta anterior: {current['answer'].respuesta}\n"
+        f"Tu respuesta anterior: {_clip(current['answer'].respuesta, MAX_REVISION_ANSWER_CHARS)}\n"
         f"Consultas que habías hecho:\n{sqls or '  (ninguna)'}\n"
         f"{critic.feedback()}"
     )

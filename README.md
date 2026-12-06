@@ -42,9 +42,15 @@ la conversación.
 - **Tus datos**: un archivo de prueba o uno propio (CSV o .xlsx, hasta 2 MB) → pregunta → el
   plan del Planner para aprobar o editar → los agentes en vivo → informe con gráficos y
   descarga en PDF o Markdown. Las preguntas sobre el mismo archivo quedan una debajo de la
-  otra. Si Groq se corta a mitad de camino, se reintenta desde donde quedó.
-- **Corridas grabadas**: corridas reales sobre dos archivos propios (gastos de una oficina con
-  una instrucción escondida en una celda, y ventas sintéticas con anomalías plantadas). Se
+  otra. Si Groq se corta a mitad de camino, se reintenta desde donde quedó. Con **Ver datos**
+  se puede mirar la tabla tal como la consultan los agentes (ordenar, buscar una cifra del
+  informe) y descargar el archivo original.
+- **Archivos de prueba**: gastos de una oficina (propio, con una instrucción escondida en una
+  celda), locales en venta en CABA en 2020 (datos abiertos del Gobierno de la Ciudad, con
+  errores reales: el precio por m² en pesos igual al de dólares en el primer trimestre, "S1"
+  en lugar de "SI") y patentamientos de autos por provincia de 2000 a noviembre de 2026
+  (datos abiertos del DNRPA, con el último año incompleto).
+- **Corridas grabadas**: dos corridas reales por archivo de prueba. Se
   reproduce el trabajo de los agentes con sus tiempos reales y después se muestra el informe,
   con su **traza pública en Langfuse**. No gastan tokens. Se generan con
   `uv run python -m analista.demo.precompute` (con `--rehacer` se regeneran los que ya están).
@@ -166,8 +172,11 @@ modelos.
   umbrales a su criterio y nunca encontró la venta atípica plantada en la evaluación.
 - **Critic** ([critic.py](src/analista/agents/critic.py)): primero una verificación sin LLM
   (cada cifra tiene que figurar en el resultado de la consulta que cita; las celdas de una
-  tabla citada, también). Además, los números se leen del texto tal como están escritos y
-  tienen que coincidir con el resultado hasta su último decimal: la extracción con el modelo
+  tabla citada, también, y cada fila de la tabla tiene que ser una fila del resultado, con sus
+  valores en las mismas columnas: una tabla copiada con una columna corrida pasaba porque
+  cada número existía en algún lugar del resultado). Además, los números se leen del texto
+  tal como están escritos y tienen que coincidir con el resultado hasta su último decimal: la
+  extracción con el modelo
   chico copia el valor del resultado, así que un número mal copiado en el texto
   (11.241.222,22 por 11.241.221,22) pasaba como correcto. Revisando las trazas de la
   evaluación apareció un caso así que se había dado por bueno ("ticket": 99.410,93 en vez de

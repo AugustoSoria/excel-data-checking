@@ -45,10 +45,13 @@ class ChartSpec(BaseModel):
     titulo: str = Field(max_length=120)
     seccion: int = 0    # índice de la subpregunta bajo la que va el gráfico
     archivo: str = ""   # nombre del PNG (lo asigna el Reporter)
+    primeras: int = 0   # barras: solo las primeras N filas del resultado (0 = todas)
 
     def describe(self, query: dict) -> str:
         kind = "barras" if self.tipo == "barras" else "línea"
-        return f"{kind}: {self.y} por {self.x} ({self.query_id}, {len(query['rows'])} filas)"
+        n = len(query["rows"])
+        rows = f"las primeras {self.primeras} de {n} filas" if self.primeras else f"{n} filas"
+        return f"{kind}: {self.y} por {self.x} ({self.query_id}, {rows})"
 
 
 # ---------------------------------------------------------------------------
@@ -79,6 +82,10 @@ def candidates(query: dict) -> list[ChartSpec]:
         return []  # un listado de filas sueltas no es un resumen: con 3 filas de fechas
                    # distintas, la regla de abajo armaba un gráfico de línea sin sentido
     kinds = [column_kind([r[i] for r in rows]) for i in range(len(cols))]
+    # Un año en una columna entera ("anio", 2000…2026) es tiempo, no una cantidad. Caso real
+    # (patentamientos por año): sin esto no había eje de tiempo y no se graficaba nada.
+    kinds = ["temporal" if k == "numeric" and is_year_column(cols[i], [r[i] for r in rows]) else k
+             for i, k in enumerate(kinds)]
     numeric = [i for i, k in enumerate(kinds) if k == "numeric"]
     out: list[ChartSpec] = []
     for xi, kind in enumerate(kinds):
@@ -86,17 +93,39 @@ def candidates(query: dict) -> list[ChartSpec]:
         if kind not in ("temporal", "text") or len(set(map(str, x_values))) != len(x_values):
             continue  # con categorías repetidas son filas sueltas, no un resumen graficable
         for yi in numeric:
-            if kind == "temporal" and len(rows) >= MIN_LINE_POINTS:
-                tipo = "linea"
-            elif len(rows) <= MAX_BAR_CATEGORIES:
-                tipo = "barras"
-            else:
-                continue
+            line = kind == "temporal" and len(rows) >= MIN_LINE_POINTS
+            # Más categorías de las que se leen en barras: solo las primeras (ver _shown_rows).
+            # Caso real: 50 barrios y 24 provincias quedaban sin gráfico.
+            first = MAX_BAR_CATEGORIES if not line and len(rows) > MAX_BAR_CATEGORIES else 0
+            title = _default_title(query, cols[xi], cols[yi])
+            if first:
+                title = f"{title[:100]} (primeros {first})"
             out.append(ChartSpec(
-                tipo=tipo, query_id=query["query_id"], x=cols[xi], y=cols[yi],
-                titulo=_default_title(query, cols[xi], cols[yi]),
+                tipo="linea" if line else "barras", query_id=query["query_id"], x=cols[xi], y=cols[yi],
+                titulo=title, primeras=first,
             ))
     return out[:MAX_CANDIDATES_PER_QUERY]
+
+
+_ORDER_BY = re.compile(r"\border\s+by\b", re.IGNORECASE)
+_YEAR_NAME = re.compile(r"(^|_)(anio|ano|a_o|year|ejercicio)(_|$)", re.IGNORECASE)
+
+
+def is_year_column(name: str, values: list[object]) -> bool:
+    vals = [v for v in values if v is not None]
+    return bool(_YEAR_NAME.search(name)) and bool(vals) and all(
+        isinstance(v, int) and not isinstance(v, bool) and 1900 <= v <= 2100 for v in vals)
+
+
+def _shown_rows(spec: ChartSpec, query: dict, yi: int) -> list[list]:
+    """Las filas que entran en el gráfico: todas, o las primeras N (en el orden de la consulta
+    si tiene ORDER BY; si no, las de mayor valor)."""
+    rows = query["rows"]
+    if not spec.primeras or len(rows) <= spec.primeras:
+        return rows
+    if _ORDER_BY.search(query.get("sql") or ""):
+        return rows[:spec.primeras]
+    return sorted((r for r in rows if r[yi] is not None), key=lambda r: r[yi], reverse=True)[:spec.primeras]
 
 
 def _default_title(query: dict, x: str, y: str) -> str:
@@ -118,7 +147,10 @@ def render_png(spec: ChartSpec, query: dict, path: str | Path) -> Path:
     matplotlib.use("Agg")  # sin ventana: corre en servidores y tests
     import matplotlib.pyplot as plt
     xi, yi = query["columns"].index(spec.x), query["columns"].index(spec.y)
-    pairs = [(r[xi], r[yi]) for r in query["rows"] if r[yi] is not None]
+    pairs = [(r[xi], r[yi]) for r in _shown_rows(spec, query, yi) if r[yi] is not None]
+    if spec.tipo == "linea":
+        # Un año entero (2025) se dibuja como fecha (2025-01-01): el eje lo rotula "2025".
+        pairs = [(f"{x}-01-01" if isinstance(x, int) else x, y) for x, y in pairs]
     path = Path(path)
 
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10})

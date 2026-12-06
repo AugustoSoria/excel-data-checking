@@ -1,9 +1,0 @@
-{
-  "dataset": "ventas",
-  "pregunta": "¿Qué producto creció más en el segundo semestre?",
-  "fecha": "2026-12-04",
-  "modelo": "openai/gpt-oss-120b",
-  "tokens": 16163,
-  "segundos": 101.4,
-  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/86fee62d6962f51176023b59402385e1"
-}

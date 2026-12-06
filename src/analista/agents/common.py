@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import TypeVar
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
@@ -118,6 +119,38 @@ def table_figures(text: str) -> list[tuple[str, list[float], list[str]]]:
                     sign = -1 if m.group(1) else 1
                     out.append((m.group(2), [sign * v for v in parse_number_variants(m.group(2))], ids))
     return out
+
+
+def cited_table_rows(text: str) -> list[tuple[list[str], list[str], list[list[str]]]]:
+    """(ids, encabezado, filas) de cada tabla citada; cada fila es la lista de sus celdas
+    (texto tal como está). Para verificar las filas enteras, no solo las celdas sueltas."""
+    out = []
+    for start, body, end, ids in cited_tables(text):
+        split = lambda line: [c.strip() for c in line.strip().strip("|").split("|")]  # noqa: E731
+        header = split(text[start:body].split("\n")[0])
+        rows = [split(r) for r in text[body:end].split("\n") if r.strip()]
+        out.append((ids, header, rows))
+    return out
+
+
+def cell_number(cell: str) -> list[float] | None:
+    """Interpretaciones de una celda que es un número entero ("**1.234,5**", "-3", "12 %"), o
+    None si no lo es o tiene su propia cita."""
+    if CITATION.search(cell):
+        return None
+    m = _CELL_NUMBER.fullmatch(cell.strip().strip("*_` ").strip())
+    if not m:
+        return None
+    sign = -1 if m.group(1) else 1
+    return [sign * v for v in parse_number_variants(m.group(2))]
+
+
+def column_key(name: str) -> str:
+    """Nombre comparable de una columna: "**Veces**" y "veces", "Año" y "ano"."""
+    # Sin la cita: `cite_tables` la agrega en la última celda del encabezado ("veces [q1]").
+    name = CITATION.sub("", name)
+    plain = unicodedata.normalize("NFKD", name.strip().strip("*_` ")).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "_", plain.lower()).strip("_")
 
 
 def cite_tables(text: str, queries: list[dict], in_cells) -> str:

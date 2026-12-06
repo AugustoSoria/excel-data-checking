@@ -1,0 +1,9 @@
+{
+  "dataset": "patentamientos",
+  "pregunta": "¿Qué provincias tuvieron más patentamientos en 2025?",
+  "fecha": "2026-12-06",
+  "modelo": "openai/gpt-oss-120b",
+  "tokens": 9260,
+  "segundos": 52.1,
+  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/e6e87dd3c3efb5e55fdcbf2acdfc071e"
+}

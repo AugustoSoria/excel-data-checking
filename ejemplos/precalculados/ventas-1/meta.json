@@ -1,9 +1,0 @@
-{
-  "dataset": "ventas",
-  "pregunta": "¿Cómo evolucionaron las ventas mes a mes?",
-  "fecha": "2026-12-04",
-  "modelo": "openai/gpt-oss-120b",
-  "tokens": 22442,
-  "segundos": 128.5,
-  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/c588145e44e586be561bc08beb6cbc88"
-}

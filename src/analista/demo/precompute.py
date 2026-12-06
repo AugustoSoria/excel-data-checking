@@ -98,12 +98,14 @@ def _run_public(run, tracing):
     from langfuse import get_client
 
     lf = get_client()
-    with lf.start_as_current_observation(name="ejemplo", as_type="chain"):
-        lf.set_current_trace_as_public()
-        trace_id = lf.get_current_trace_id()
-        cfg = {**tracing.config, "callbacks": [*tracing.config["callbacks"], meter]}
-        result = run(cfg)
-    tracing.flush()
+    try:
+        with lf.start_as_current_observation(name="ejemplo", as_type="chain"):
+            lf.set_current_trace_as_public()
+            trace_id = lf.get_current_trace_id()
+            cfg = {**tracing.config, "callbacks": [*tracing.config["callbacks"], meter]}
+            result = run(cfg)
+    finally:
+        tracing.flush()  # también si falló: la traza es lo que permite ver por qué
     return result, lf.get_trace_url(trace_id=trace_id), meter.total
 
 

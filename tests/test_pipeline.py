@@ -459,3 +459,95 @@ def test_revision_estandar_trae_explicaciones_escritas_a_mano():
     assert len(consultas) == 6
     for q in consultas:
         assert q["explicacion"] and "SELECT" not in q["explicacion"], q["proposito"]
+
+
+def test_contexto_sin_respuestas_anteriores_en_la_revision_estandar_y_recortadas_en_las_demas():
+    """Caso real (locales en venta): las respuestas anteriores completas llevaron un pedido a
+    más de 8.000 tokens, el máximo de Groq en el plan gratuito."""
+    from analista.agents.analyst import Respuesta
+
+    larga = "| fila | " + "x" * 3000
+    state = {"question": "¿Hay algo raro?", "results": [
+        {"question": "¿Duplicados?", "answer": Respuesta(respuesta=larga, cifras=[])}]}
+    revision = P._context({**state, "preloaded": [[{"sql": "SELECT 1"}]] * 2}, "¿Nulos?")
+    assert "Respuestas ya obtenidas" not in revision and "¿Hay algo raro?" in revision
+    otra = P._context({**state, "preloaded": []}, "¿Y el máximo?")
+    assert "Respuestas ya obtenidas" in otra and "(…)" in otra
+    assert len(otra) < P.MAX_CONTEXT_ANSWER_CHARS + 300
+
+
+def _answered(n_cells: int):
+    from analista.agents.analyst import Respuesta
+
+    cells = [Cifra(valor=i, query_id="q1", descripcion=f"celda de tabla: {i}") for i in range(n_cells)]
+    answer = Respuesta(respuesta="| a |\n" + "| 1 |\n" * 2000, cifras=[Cifra(valor=2, query_id="q1", descripcion="grupos"), *cells])
+    query = {"query_id": "q1", "ok": True, "sql": "SELECT 2", "proposito": "p", "columns": ["n"], "rows": [[2]]}
+    return [{"question": f"¿Sub {i}?", "status": "ok", "answer": answer, "queries": [query], "critic": None}
+            for i in range(4)]
+
+
+def test_conclusion_recortada_sin_celdas_de_tablas():
+    """Caso real (locales, "¿hay algo raro?"): el pedido de la conclusión superó 8.000 tokens."""
+    from analista.agents.reporter import build_report
+
+    llm = ScriptedLLM([final("Hay 2 [q1] grupos repetidos.")])
+    rep = build_report("¿Hay algo raro?", _answered(200), [], llm, ScriptedLLM([extraction([cifra(2, "q1")])]))
+    prompt = llm.calls[0]["messages"][1].content
+    assert len(prompt) < 4 * 1600 and "celda de tabla" not in prompt and "grupos: 2 [q1]" in prompt
+    assert rep.conclusion is not None
+
+
+def test_conclusion_demasiado_grande_se_omite_sin_cortar_el_informe():
+    from analista.agents.reporter import build_report
+
+    class TooLarge(Exception):
+        status_code = 413
+
+    rep = build_report("¿Hay algo raro?", _answered(0), [], ScriptedLLM([TooLarge("Request too large")]), ScriptedLLM([]))
+    assert rep.conclusion is None and "demasiado largas para resumirlas" in rep.markdown
+
+
+DUPLICADOS = {"query_id": "q1", "ok": True, "columns": ["direccion", "comuna", "veces", "grupos_repetidos"],
+              "rows": [["ARMENIA 2031", 14, 3, 46], ["PASTEUR 700", 3, 2, 46], ["CORDOBA 469", 1, 2, 46]]}
+
+
+def test_tabla_con_una_columna_corrida_se_rechaza():
+    """Caso real (locales en venta): la comuna (14) quedó en "veces"; cada número estaba en algún
+    lugar del resultado y la tabla pasaba la verificación por celda."""
+    from analista.agents.critic import verify_table_rows
+
+    corrida = ("Filas duplicadas [q1]:\n| direccion | comuna | veces |\n|---|---|---|\n"
+               "| ARMENIA 2031 |  | 14 |\n| PASTEUR 700 |  | 3 |\n| CORDOBA 469 |  | 1 |\n")
+    (problem,) = verify_table_rows(corrida, [DUPLICADOS])
+    assert "3 de 3 filas" in problem and "veces: 14" in problem
+    bien = ("Filas duplicadas:\n| direccion | comuna | **veces** [q1] |\n|---|---|---|\n"
+            "| ARMENIA 2031 | 14 | 3 |\n| PASTEUR 700 | 3 | **2** |\n")
+    assert verify_table_rows(bien, [DUPLICADOS]) == []
+    # Encabezados que no son columnas de la consulta: queda la verificación celda por celda.
+    otros = "Duplicados [q1]:\n| Dirección | Repeticiones |\n|---|---|\n| ARMENIA 2031 | 14 |\n"
+    assert verify_table_rows(otros, [DUPLICADOS]) == []
+
+
+def test_la_cantidad_de_filas_de_un_resultado_es_un_dato():
+    """Caso real: "0 filas con negativos" citando una consulta sin filas se rechazaba."""
+    from analista.agents.critic import verify_written
+
+    vacia = {"query_id": "q6", "ok": True, "columns": ["x"], "rows": [], "truncated": False}
+    assert verify_figures([Cifra(valor=0, query_id="q6", descripcion="filas con negativos")], [vacia]) == []
+    tres = {**vacia, "rows": [[1], [1], [1]]}
+    assert verify_figures([Cifra(valor=3, query_id="q6", descripcion="filas")], [tres]) == []
+    assert verify_figures([Cifra(valor=4, query_id="q6", descripcion="filas")], [tres]) != []
+    # Un resultado truncado no dice cuántas filas hay en total.
+    assert verify_figures([Cifra(valor=3, query_id="q6", descripcion="f")], [{**tres, "truncated": True}]) != []
+    many = {**vacia, "rows": [[1]] * 1234}
+    assert verify_written("Hay 1.234 [q6] filas.", [many]) == []
+
+
+def test_tabla_con_textos_reformateados_pasa():
+    """Caso real (falso positivo evitado): "propiedads antig" en el resultado, "propiedads, antig" en la tabla."""
+    from analista.agents.critic import verify_table_rows
+
+    q = {"query_id": "q1", "ok": True, "columns": ["direccion", "antig", "columnas_fuera_de_rango"],
+         "rows": [["Corrientes 3600", 88, "propiedads antig"]]}
+    text = "Extremos [q1]:\n| direccion | antig | columnas_fuera_de_rango |\n|---|---|---|\n| **CORRIENTES 3600** | **88** | propiedads, antig |\n"
+    assert verify_table_rows(text, [q]) == []
