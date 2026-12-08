@@ -101,32 +101,40 @@ en despertar; el disco se borra en cada reinicio (los contadores de uso vuelven 
 
 ## Resultados de la evaluación
 
-Corrida del 04/12/2026 con `openai/gpt-oss-120b` (modelo principal) y `openai/gpt-oss-20b`
-(modelo chico), sobre el dataset sintético de 353 ventas. Se compara el sistema multi-agente
-con un solo agente (el Analyst con las mismas herramientas). Los números se corrigen tal como
-están escritos en la respuesta, con su cita, hasta su último decimal.
+Corrida del 07/12/2026 con `openai/gpt-oss-120b` (modelo principal) y `openai/gpt-oss-20b`
+(modelo chico), sobre el dataset sintético de 353 ventas, casi sin caché (11 de 107 llamadas).
+Se compara el sistema multi-agente con un solo agente (el Analyst con las mismas
+herramientas). Los números se corrigen tal como están escritos en la respuesta, con su cita,
+hasta su último decimal.
 
-| Sistema | Aciertos | Numéricas | Categorías | Anomalías (recall) | Sin respuesta | Tokens/pregunta |
-|---|---|---|---|---|---|---|
-| Multi-agente | 9/9 | 4/4 | 3/3 | 100 % | 1/1 | 11.665 |
-| Un solo agente | 8/9 | 4/4 | 3/3 | 25 % | 1/1 | 5.515 |
+| Sistema | Aciertos | Numéricas | Categorías | Anomalías (recall) | Sin respuesta | Tokens/pregunta | Segundos/pregunta |
+|---|---|---|---|---|---|---|---|
+| Multi-agente | 9/9 | 4/4 | 3/3 | 100 % | 1/1 | 13.739 | 64,0 |
+| Un solo agente | 7/9 | 3/4 | 3/3 | 25 % | 1/1 | 6.694 | 29,4 |
 
-- **Corrección de la evaluación:** hasta la corrida anterior (30/11) los casos numéricos se
-  corregían con las cifras que extrae el modelo chico, que copia el valor del resultado de la
-  consulta y no el del texto, con una tolerancia del 0,1 %. Así, en esa corrida el caso
-  "ticket" del multi-agente se dio por bueno con 99.410,93 escrito en la respuesta, cuando lo
-  correcto era 99.409,93. Ahora se corrige lo escrito, y el Critic rechaza en su verificación
-  determinista un número mal copiado (ver Diseño).
+- **Un número mal copiado:** en "ticket", el agente único escribió 99.410,93 cuando la
+  consulta devolvió 99.409,93. En el multi-agente, la verificación determinista del Critic
+  compara cada número escrito con el resultado que cita y rechaza ese error (ver Diseño).
+  Hasta la corrida del 30/11, la evaluación corregía con las cifras que extrae el modelo chico,
+  que copia el valor del resultado y no el del texto, y un error así pasaba como acierto.
+- **Dos fallas de la corrida anterior, corregidas en el código:**
+  - "¿Cuántos clientes distintos compraron?" se respondía bien (150), pero con la cita después
+    de un año ("… en 2025 [q1]"); el sistema le asignaba la cita al año y daba el 150 por no
+    verificado. Ahora los años no se quedan con la cita.
+  - "Importe después de descuentos": los dos sistemas sumaron `importe` suponiendo que ya
+    tenía el descuento, y el Critic lo aprobó. Solo se podía deducir de las filas de ejemplo.
+    Ahora el perfil comprueba sobre todas las filas qué columnas son producto de otras
+    ("importe = cantidad × precio_unitario: no tiene aplicado descuento").
 - **Critic con errores plantados:** detectó 3 de 3 respuestas con errores (porcentaje tratado
   como monto, suma en lugar de promedio, período sin filtrar) y no rechazó ninguna de las 3
   correctas.
-- **La diferencia está en la pregunta exploratoria.** En las preguntas concretas los dos
-  sistemas aciertan todo; con 9 casos, eso no permite afirmar que uno sea más preciso que el
-  otro. En "¿hay algo raro en estos datos?", el multi-agente encuentra las 4 anomalías
-  plantadas gracias a la revisión estándar; el agente único, 1 (2 en la corrida anterior).
-- **Costo:** el multi-agente gasta 2,1 veces más tokens y, en la última corrida sin caché
-  (30/11), tardó 3 veces más. La pregunta exploratoria sola consume unos 37.500 tokens del
-  modelo grande (4 subpreguntas, cada una con su respuesta y su verificación).
+- **La diferencia más grande está en la pregunta exploratoria.** En "¿hay algo raro en estos
+  datos?", el multi-agente encuentra las 4 anomalías plantadas gracias a la revisión
+  estándar; el agente único, 1. En las preguntas concretas la diferencia es de un caso: con 9
+  casos, no alcanza para afirmar que uno sea más preciso que el otro.
+- **Costo:** el multi-agente gasta 2,1 veces más tokens y tarda 2,2 veces más. La pregunta
+  exploratoria sola consume unos 49.400 tokens del modelo grande y 10.800 del chico (4
+  subpreguntas, cada una con su respuesta y su verificación), y tarda unos 5 minutos y medio.
 - **Recuperación de errores de SQL:** en estas corridas no hubo errores de SQL. En corridas
   anteriores el Analyst se recuperó de los que tuvo; además, los tests la cubren con un LLM
   simulado.

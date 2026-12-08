@@ -43,6 +43,7 @@ class TableProfile:
     sample: list[list[object]]
     warnings: list[str]
     partial_periods: list[str] = field(default_factory=list)
+    derived: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -84,7 +85,58 @@ def profile_table(table: TableInfo, runner: SQLRunner) -> TableProfile:
         for r in con.execute(f"SELECT * FROM {t} LIMIT {SAMPLE_ROWS}").fetchall()
     ]
     return TableProfile(table.name, table.source, table.row_count, cols, sample, list(table.warnings),
-                        partial_periods(t, cols, con))
+                        partial_periods(t, cols, con), derived_columns(t, cols, con))
+
+
+MAX_DERIVED_COLUMNS = 8  # columnas numéricas que se combinan (8 → 168 productos posibles)
+DERIVED_MIN_SHARE = 0.95
+DERIVED_TOLERANCE = 0.01  # redondeo a centavos
+
+
+def derived_columns(t: str, cols: list[ColumnProfile], con) -> list[str]:
+    """Columnas que son el producto de otras dos ("importe = cantidad × precio_unitario"),
+    también con un porcentaje aplicado ("× (1 − descuento/100)").
+
+    Caso de la evaluación: con una columna de descuento al lado, ni el Analyst ni el Critic
+    sabían si el importe ya lo tenía aplicado. A veces lo deducían de las filas de ejemplo y
+    a veces suponían, y el "importe después de descuentos" salía sin descontar nada."""
+    nums = [c for c in cols if c.kind in ("integer", "float") and c.unit != "%" and c.distinct > 1
+            and not _YEAR_NAME.search(c.name) and not _MONTH_NAME.search(c.name)][:MAX_DERIVED_COLUMNS]
+    pcts = [c for c in cols if c.kind in ("integer", "float") and c.unit == "%"]
+    cands = []  # (resultado, a, b, porcentaje o None)
+    for c in nums:
+        others = [o for o in nums if o is not c]
+        for i, a in enumerate(others):
+            for b in others[i + 1:]:
+                cands += [(c, a, b, None)] + [(c, a, b, p) for p in pcts]
+    if not cands:
+        return []
+    exprs = []
+    for c, a, b, p in cands:
+        prod = f"{_q(a.name)} * {_q(b.name)}"
+        if p is not None:
+            prod += f" * (1 - {_q(p.name)} / 100.0)"
+        cc = _q(c.name)
+        exprs.append(f"count_if(abs({cc} - {prod}) <= {DERIVED_TOLERANCE} + 1e-9 * abs({cc}))")
+        # Que no sea trivial: si b vale 1 en todas las filas, "c = a × b" solo dice "c = a".
+        exprs.append(f"count_if({cc} <> {_q(a.name)} AND {cc} <> {_q(b.name)})")
+    filled = " AND ".join(f"{_q(c.name)} IS NOT NULL" for c in [*nums, *pcts])
+    total, *counts = con.execute(f"SELECT count(*), {', '.join(exprs)} FROM {t} WHERE {filled}").fetchone()
+    if not total:
+        return []
+    notes, done = [], set()
+    for (c, a, b, p), n, distinct in zip(cands, counts[::2], counts[1::2]):
+        if n < DERIVED_MIN_SHARE * total or not distinct or c.name in done:
+            continue
+        done.add(c.name)
+        where = "todas las filas" if n == total else "casi todas las filas"
+        if p is not None:
+            notes.append(f"{c.name} = {a.name} × {b.name} × (1 − {p.name}/100) en {where}: "
+                         f"ya tiene aplicado {p.name}.")
+        else:
+            notes.append(f"{c.name} = {a.name} × {b.name} en {where}"
+                         + (f": no tiene aplicado {', '.join(q.name for q in pcts)}." if pcts else "."))
+    return notes
 
 
 # Año y mes en columnas numéricas separadas (así publica el DNRPA, por ejemplo).
@@ -158,6 +210,9 @@ def render_profiles(profiles: list[TableProfile]) -> str:
         parts.append(f"Filas de ejemplo (las primeras {len(p.sample)} de {p.row_count}; no son todas):")
         parts.append(" | ".join(c.name for c in p.columns))
         parts += [" | ".join(fmt_value(_iso(v)) for v in r) for r in p.sample]
+        if p.derived:
+            parts.append("Columnas calculadas (comprobado sobre todas las filas, no solo las de ejemplo):")
+            parts += [f"- {n}" for n in p.derived]
         if p.partial_periods:
             parts.append(PARTIAL_HEADER)
             parts += [f"- {n}" for n in p.partial_periods]

@@ -227,6 +227,15 @@ _YEAR = re.compile(r"(19|20)\d\d")
 _MASK = "\x00"
 
 
+def _next_figure_start(matches: list[re.Match], i: int, default: int) -> int:
+    """Dónde empieza el número siguiente al i-ésimo, salteando los años: en "Hay 150 clientes
+    en 2025 [q1]" la cita es del 150 (los años no se citan, así que no pueden quedársela)."""
+    for m in matches[i + 1:]:
+        if not _YEAR.fullmatch(m.group(0).strip()):
+            return m.start()
+    return default
+
+
 def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     """Números del texto que no tienen una cita [qN] y no aparecen citados en otro lugar.
 
@@ -244,7 +253,7 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     tables = [(a, b) for a, _, b, _ in cited_tables(text)]
     cited, uncited = set(), []
     for i, m in enumerate(matches):
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(clean)
+        end = _next_figure_start(matches, i, len(clean))
         tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
         if _MASK in tail or any(a <= m.start() < b for a, b in tables):
             cited.add(_digits(m.group(0)))
@@ -283,7 +292,7 @@ def written_figures(text: str, min_digits: int = MIN_WRITTEN_DIGITS) -> list[tup
             continue
         if any(a <= m.start() < b for a, b in tables):
             continue
-        end = matches[i + 1].start() if i + 1 < len(matches) else len(clean)
+        end = _next_figure_start(matches, i, len(clean))
         tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
         if _MASK not in tail or _UNIT_AFTER.match(tail):
             continue

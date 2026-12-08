@@ -87,3 +87,30 @@ def test_los_numeros_del_periodo_incompleto_no_piden_cita(write_csv, load):
     assert "11 de 12 meses" in exempt
     assert uncited_numbers("2026 está incompleto: son 11 meses.", exempt=exempt) == []
     assert uncited_numbers("2026 está incompleto: son 11 meses.") == ["11"]
+
+
+def test_columna_calculada_sin_el_descuento(write_csv, load):
+    # Caso de la evaluación: el modelo suponía que el importe ya tenía el descuento aplicado.
+    rows = "".join(f"{c};{pr};{d}%;{c * pr}\n" for c, pr, d in
+                   [(1, 100, 10), (2, 100, 0), (3, 50, 5), (1, 70, 0), (4, 25, 10)])
+    result, runner = load(write_csv("cantidad;precio;descuento;importe\n" + rows))
+    (p,) = profile_tables(result, runner)
+    assert p.derived == ["importe = cantidad × precio en todas las filas: no tiene aplicado descuento."]
+    assert "Columnas calculadas" in render_profiles([p])
+
+
+def test_columna_calculada_con_el_descuento(write_csv, load):
+    rows = "".join(f"{c};{pr};{d}%;{c * pr * (1 - d / 100):.2f}\n" for c, pr, d in
+                   [(1, 100, 10), (2, 100, 0), (3, 50, 5), (1, 70, 0), (4, 25, 10)])
+    result, runner = load(write_csv("cantidad;precio;descuento;neto\n" + rows))
+    (p,) = profile_tables(result, runner)
+    assert p.derived == ["neto = cantidad × precio × (1 − descuento/100) en todas las filas: "
+                         "ya tiene aplicado descuento."]
+
+
+def test_columna_calculada_trivial_o_casual_no_se_marca(write_csv, load):
+    # cantidad siempre 1: "importe = cantidad × precio" solo diría "importe = precio".
+    result, runner = load(write_csv("cantidad;precio;importe\n1;100;100\n1;50;50\n1;70;70\n"))
+    assert profile_tables(result, runner)[0].derived == []
+    result, runner = load(write_csv("a;b;c\n1;2;2\n2;3;7\n3;4;1\n"))
+    assert profile_tables(result, runner)[0].derived == []

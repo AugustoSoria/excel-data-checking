@@ -335,6 +335,15 @@ def test_uncited_numbers_ignora_fechas_y_meses():
     assert u("Subió en 2026-03 a 12,5 %.") == ["12,5"]
 
 
+def test_un_anio_no_se_queda_con_la_cita_del_numero_anterior():
+    from analista.agents.common import uncited_numbers as u, written_figures as w
+    # Caso de la evaluación: la cita quedaba después del año y el 150 salía "sin verificar".
+    text = "Hay 150 clientes distintos que compraron en el año 2025 [ q1 ]."
+    assert u(text) == []
+    assert w(text, min_digits=1) == [("150", [(150.0, 0)], ["q1"])]
+    assert u("Fueron 100 en 2024 y 200 en 2025 [q1].") == ["100"]
+
+
 def test_normalize_citations_no_toca_enlaces():
     from analista.agents.common import normalize_citations as n
     assert n("Ver [informe](https://x.org/q1).") == "Ver [informe](https://x.org/q1)."
