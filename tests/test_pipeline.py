@@ -127,6 +127,58 @@ def test_el_critic_ve_las_filas_de_las_cifras_citadas_aunque_no_esten_entre_las_
     assert "(hay más filas)" in prompt
 
 
+def _respuesta_de_nulos():
+    """Caso real (locales en venta): la respuesta dice que en_galeria es la única columna con
+    nulos, y el mismo resultado muestra direccion = 1."""
+    from analista.agents.analyst import Respuesta
+    query = {"query_id": "q2", "ok": True, "sql": "SELECT columna, nulos FROM (...) UNPIVOT (...)",
+             "proposito": "nulos por columna", "columns": ["columna", "nulos"],
+             "rows": [["en_galeria", 4520], ["direccion", 1]], "truncated": False, "preparada": True}
+    text = "La columna en_galeria tiene 4.520 [q2] nulos y es la única columna con nulos."
+    answer = Respuesta(respuesta=text.replace(" [q2]", ""), texto_citado=text,
+                       cifras=[Cifra(valor=4520, query_id="q2", descripcion="nulos en_galeria")],
+                       advertencias=["No hay nulos en ninguna otra columna."])
+    return answer, query
+
+
+def test_critic_liviano_revisa_el_texto_de_la_revision_estandar():
+    from analista.agents.critic import review
+    answer, query = _respuesta_de_nulos()
+    big = ScriptedLLM([], "grande")  # el modelo principal no se usa
+    small = ScriptedLLM([as_json({"aprobado": False, "problemas": ["direccion tiene 1 nulo"],
+                                  "instrucciones": "Sacá 'la única columna con nulos'."})], "chico")
+    res = review("¿Nulos?", "¿Hay algo raro?", "perfil", answer, [query], big, small)
+    assert not res.approved and res.layer == "liviano" and res.model == "chico"
+    prompt = small.calls[0]["messages"][1].content
+    assert "es la única columna con nulos" in prompt and "No hay nulos en ninguna otra columna." in prompt
+    assert "fila 2: columna=direccion; nulos=1" in prompt and "SELECT" not in prompt and "perfil" not in prompt
+
+
+def test_critic_sin_modelo_chico_aprueba_la_revision_estandar_sin_llm():
+    from analista.agents.critic import review
+    answer, query = _respuesta_de_nulos()
+    res = review("¿Nulos?", "¿Nulos?", "perfil", answer, [query], ScriptedLLM([], "grande"))
+    assert res.approved and res.layer == "determinista"
+
+
+def test_critic_liviano_con_respuesta_demasiado_larga_pasa_sin_revisar():
+    from analista.agents.critic import review
+
+    class TooLarge(Exception):
+        status_code = 413
+
+    class Fails:
+        def bind(self, **_):
+            return self
+
+        def invoke(self, _):
+            raise TooLarge("Request too large")
+
+    answer, query = _respuesta_de_nulos()
+    res = review("¿Nulos?", "¿Nulos?", "perfil", answer, [query], ScriptedLLM([], "grande"), Fails())
+    assert res.approved and res.layer == "sin_revisar"
+
+
 def test_render_queries_con_filas_extra():
     from analista.agents.common import render_queries
 
@@ -317,6 +369,24 @@ def test_uncited_numbers():
     assert u("Son 1.234,56 y 12.3605") == ["1.234,56", "12.3605"]
 
 
+def test_pedido_de_cita_demasiado_grande_acepta_la_respuesta_anterior(data):
+    """Caso real (locales en venta): pedir la cita de un número reenvió toda la conversación,
+    con una tabla larga, y Groq la rechazó por pasar de 8.000 tokens (413). Se perdía la
+    pregunta entera; ahora queda la respuesta anterior con el número avisado."""
+    class TooLarge(Exception):
+        status_code = 413
+
+    res, _, _ = run(
+        data,
+        big=[sql("SELECT 60"), final("Total 60 [q1], unos 7 por día."), TooLarge("Request too large"),
+             as_json(APROBADO)],
+        small=[plan("¿Cuánto se vendió?"), extraction([cifra(60, "q1")])],
+    )
+    assert res.results[0]["status"] == "ok"
+    assert "Total 60, unos 7 por día." in res.report_markdown
+    assert "no se pudieron verificar contra una consulta: 7" in res.report_markdown
+
+
 def test_numeros_sin_cita_llegan_al_informe(data):
     res, _, _ = run(
         data,
@@ -358,16 +428,17 @@ def test_pregunta_exploratoria_usa_la_revision_estandar(data):
     res, llm, _ = run(
         data,
         big=[
-            # Sin revisión con LLM: solo citan consultas preparadas.
-            final("No hay filas repetidas [q1]."), as_json(APROBADO),  # sin cifras: sí se revisa
+            # Sin revisión con el modelo principal: solo citan consultas preparadas.
+            final("No hay filas repetidas [q1]."),
             final("Hay 0 [q2] valores nulos."),
-            final("No hay valores negativos [q5]."), as_json(APROBADO),
+            final("No hay valores negativos [q5]."),
             final(limites),
             final("Hay 0 [q2] nulos."),  # conclusión
         ],
+        # Con cifras de consultas preparadas, el texto lo revisa el modelo chico (capa liviana).
         small=[as_json({"exploratoria": True, "subpreguntas": ["¿Algo improvisado?"]}),
-               extraction([]), extraction([cifra(0, "q2")]), extraction([]), extraction([]),
-               extraction([cifra(0, "q2")])],
+               # Sin extracción con LLM: las cifras de consultas preparadas las lee el código.
+               as_json(APROBADO), as_json(APROBADO), as_json(APROBADO), as_json(APROBADO)],
         question="¿Hay algo raro?",
     )
     assert "¿Algo improvisado?" not in res.plan and len(res.plan) == 4
@@ -376,10 +447,11 @@ def test_pregunta_exploratoria_usa_la_revision_estandar(data):
     # Las consultas venían ejecutadas y no se grafican.
     assert all(q.get("graficable") is False for a in res.attempts for q in a["queries"])
     assert "ya se ejecutaron" in llm.calls[0]["messages"][1].content
-    # Las celdas de la tabla citada se verificaron contra q8.
+    # La tabla que copió el Analyst se cambió por la que arma el informe, con el resultado entero.
     tukey = res.results[3]
-    assert {(c.valor, c.query_id) for c in tukey["answer"].cifras} == {(15.0, "q8"), (25.0, "q8")}
-    assert tukey["critic"].approved and tukey["critic"].layer == "determinista" and res.charts == []
+    assert "{{tabla q8}}" in tukey["answer"].respuesta and "| ventas |" not in tukey["answer"].respuesta
+    assert "{{tabla" not in res.report_markdown and "| ventas | 15 | 25 | 10 |" in res.report_markdown
+    assert tukey["critic"].approved and tukey["critic"].layer == "liviano" and res.charts == []
     assert "SELECT" not in llm.calls[0]["messages"][1].content.split("ya se ejecutaron")[1]
 
 
@@ -591,9 +663,26 @@ def test_revision_estandar_columnas_que_no_aplicaron_la_conversion(load, write_c
     rows += [f"{u};{u};1" for u in range(2000, 2010)]  # sin convertir
     out = _review_results(load, write_csv, _csv("usdm2;pesosm2;antig", rows))
     (par,) = _find(out, "Columnas de")
-    assert (par["columna"], par["suele_ser_columna_por"], par["filas_iguales"]) == ("usdm2", "pesosm2", 10)
+    # La relación escrita entera: con dos columnas sueltas, el Analyst la leyó al revés.
+    assert par["relacion_habitual"].startswith("pesosm2 = usdm2 × 7") and par["filas_iguales"] == 10
+    assert par["relacion_habitual"].endswith(str(par["factor_habitual"]).replace(".", ","))
     iguales = next(r for p, r in out.items() if "donde esas columnas son iguales" in p)
     assert len(iguales) == 10 and iguales[0]["columnas_iguales"] == "usdm2=pesosm2"
+
+
+def test_revision_estandar_nulos_una_fila_por_columna_y_las_combinaciones_raras_primero(load, write_csv):
+    """Caso real (locales en venta): en una fila con una columna por columna, "1 | 0 | … | 4520",
+    el Analyst y los revisores no vieron el 1 de direccion; y entre las 20 filas listadas, todas
+    sin en_galeria, no estaba la única sin direccion."""
+    rows = [f"Calle {i};;{i}" for i in range(30)] + [";SI;99"] + [f"Calle {i};NO;{i}" for i in range(10)]
+    out = _review_results(load, write_csv, _csv("direccion;en_galeria;antig", rows))
+    assert _find(out, "Valores nulos por columna") == [
+        {"columna": "en_galeria", "nulos": 30, "porcentaje": 73.17},
+        {"columna": "direccion", "nulos": 1, "porcentaje": 2.44},
+    ]
+    filas = _find(out, "Filas de")
+    assert filas[0]["columnas_vacias"] == "direccion" and filas[0]["filas_con_nulos"] == 31
+    assert {f["columnas_vacias"] for f in filas[1:]} == {"en_galeria"} and "__r" not in filas[0]
 
 
 def test_revision_estandar_no_marca_igualdades_normales(load, write_csv):
@@ -631,3 +720,149 @@ def test_el_critic_no_recibe_el_sql_de_las_consultas_preparadas():
     q = {"query_id": "q1", "ok": True, "proposito": "p", "sql": "SELECT larguísimo", "columns": ["n"], "rows": [[1]]}
     assert "SELECT larguísimo" in render_queries([q], with_sql=True)
     assert "SELECT larguísimo" not in render_queries([{**q, "preparada": True}], with_sql=True)
+
+
+# ---------------------------------------------------------------------------
+# Tablas que inserta el informe (revisión estándar)
+# ---------------------------------------------------------------------------
+
+def _preparada(qid: str, rows: list, **extra) -> dict:
+    return {"query_id": qid, "ok": True, "sql": "SELECT 1", "proposito": f"Listado {qid}", "truncated": False,
+            "columns": ["direccion", "comuna", "veces", "grupos"], "rows": rows, "preparada": True,
+            "totales": ["grupos"], **extra}
+
+
+LOCALES = [["ARMENIA 2031", 14, 3, 46], ["PASTEUR 700", 3, 2, 46]]
+
+
+def test_marcas_de_tabla_en_sus_variantes():
+    from analista.agents.common import normalize_citations, normalize_table_marks, table_ids, uncited_numbers
+
+    for raw in ("{{tabla q1}}", "{tabla q1}", "[tabla q1]", "**{{Tabla: q1}}**", "{{tabla [q1]}}", "\u3010tabla q1\u3011"):
+        text = normalize_citations(normalize_table_marks(f"Filas repetidas: {raw}. Fin."))
+        assert table_ids(text) == ["q1"] and "\n{{tabla q1}}\n" in text and uncited_numbers(text) == [], raw
+    assert table_ids(normalize_table_marks("{{tabla q1, q2}}")) == ["q1", "q2"]
+    assert normalize_table_marks("Hay 3 [q1] en la tabla [q2].") == "Hay 3 [q1] en la tabla [q2]."
+
+
+def test_tabla_copiada_de_una_consulta_preparada_se_cambia_por_la_marca():
+    from analista.agents.common import replace_copied_tables
+
+    tabla = "| direccion | veces |\n|---|---|\n| ARMENIA 2031 | 14 |"
+    text = f"Repetidas [q1]:\n{tabla}\n\nFin."
+    assert replace_copied_tables(text, [_preparada("q1", LOCALES)]).split() == \
+        ["Repetidas", "[q1]:", "{{tabla", "q1}}", "Fin."]
+    # De una consulta propia del Analyst: queda y la verifica el Critic.
+    assert replace_copied_tables(text, [_preparada("q1", LOCALES, preparada=False)]) == text
+
+
+def test_tablas_sin_ubicar_van_antes_de_las_advertencias_y_sin_repetir():
+    from analista.agents.common import settle_table_marks
+
+    qs = [_preparada("q1", LOCALES), _preparada("q2", []), _preparada("q3", LOCALES)]
+    out = settle_table_marks("Hay repetidas.\n\n{{tabla q1}}\n\n{{tabla q1}}\n\n{{tabla q2}}\n\nAdvertencias:\n- Ojo.", qs)
+    assert out == "Hay repetidas.\n\n{{tabla q1}}\n\n{{tabla q3}}\n\nAdvertencias:\n- Ojo."
+
+
+def test_el_informe_inserta_la_tabla_con_el_total_en_el_titulo():
+    from analista.agents.analyst import Respuesta
+    from analista.agents.reporter import build_report
+
+    text = "Hay 46 [q1] grupos.\n\n{{tabla q1}}"
+    answer = Respuesta(respuesta=text.replace(" [q1]", ""), cifras=[], texto_citado=text)
+    md = build_report("¿Repetidas?", [{"question": "¿Repetidas?", "status": "ok", "answer": answer, "critic": None,
+                                       "queries": [_preparada("q1", LOCALES)]}], []).markdown
+    assert "**Listado q1** (se muestran 2 de 46):\n\n| direccion | comuna | veces |\n| --- | --- | --- |\n" \
+           "| ARMENIA 2031 | 14 | 3 |\n| PASTEUR 700 | 3 | 2 |" in md
+    assert "Resultado: es la tabla que está en la respuesta." in md and md.count("PASTEUR") == 1
+
+
+def test_de_un_listado_preparado_los_modelos_ven_las_primeras_filas():
+    from analista.agents.common import LISTED_ROWS, render_queries
+
+    rows = [[f"Calle {i}", 1, 2, 50] for i in range(50)]
+    out = render_queries([_preparada("q1", rows)], max_rows=50)
+    assert out.count("Calle") == LISTED_ROWS and out.endswith("(hay más filas)")
+    assert render_queries([_preparada("q1", rows, totales=[])], max_rows=50).count("Calle") == 50
+
+
+def test_la_nota_de_revision_no_arrastra_ids_de_tablas_ni_sql_preparado():
+    from analista.agents.analyst import Respuesta
+    from analista.agents.critic import CriticResult
+
+    answer = Respuesta(respuesta="Hay repetidas.\n\n{{tabla q1}}", cifras=[])
+    note = P._revision_note({"answer": answer, "queries": [_preparada("q1", LOCALES)]},
+                            CriticResult(False, "liviano", ["p"]))
+    assert "q1" not in note and "SELECT" not in note and "(tabla)" in note
+
+
+def test_revision_estandar_duplicados_con_los_dos_totales(load, write_csv):
+    out = _review_results(load, write_csv, _csv("a;b", ["x;1"] * 3 + ["y;2"] * 2 + ["z;3"]))
+    dup = _find(out, "Grupos de")
+    assert [(r["a"], r["veces"], r["grupos_repetidos"], r["filas_repetidas"]) for r in dup] == [("x", 3, 2, 5), ("y", 2, 2, 5)]
+
+
+# ---------------------------------------------------------------------------
+# Citas que pone el código en la revisión estándar
+# ---------------------------------------------------------------------------
+
+LIMITES = {"query_id": "q1", "ok": True, "preparada": True, "sql": "", "proposito": "Límites", "truncated": False,
+           "columns": ["columna", "filas_fuera", "porcentaje"], "rows": [["usdm2", 89, 1.4], ["antig", 705, 10.7]]}
+
+
+def test_auto_cite_cita_lo_que_esta_en_una_consulta_preparada():
+    from analista.agents.common import auto_cite
+
+    out = auto_cite("**705** filas (10,7 %) en antig y 1,3 % en otra.", [LIMITES])
+    assert out == "**705 [q1]** filas (10,7 [q1] %) en antig y 1,3 % en otra."
+    # Lo que ya tiene cita, lo exento y las tablas no se tocan; una consulta del Analyst no cuenta.
+    for text in ("Hay 705 [q1] filas.", "| antig | 705 |", "| a |\n| 89 |"):
+        assert auto_cite(text, [LIMITES]) == text
+    assert auto_cite("Más de 89 filas.", [LIMITES], exempt="89") == "Más de 89 filas."
+    assert auto_cite("Hay 705 filas.", [{**LIMITES, "preparada": False}]) == "Hay 705 filas."
+
+
+def test_auto_cite_un_numero_chico_no_se_busca_entre_los_datos_de_las_filas():
+    from analista.agents.common import auto_cite
+
+    q = _preparada("q1", [["ARMENIA 2031", 14, 3, 46], ["PASTEUR 700", 98765, 2, 46]], calculadas=["veces"])
+    # 14 es la comuna de una fila, no un dato del resumen; 46 y 3 los calcula la consulta.
+    assert auto_cite("46 grupos, hasta 3 veces, 14 casos y 98.765.", [q]) == \
+        "46 [q1] grupos, hasta 3 [q1] veces, 14 casos y 98.765 [q1]."
+
+
+def test_auto_cite_conteos_en_texto_y_consultas_sin_filas():
+    from analista.agents.common import auto_cite
+    from analista.agents.critic import verify_written
+
+    raras = {**LIMITES, "query_id": "q4", "columns": ["valor", "frecuentes"], "rows": [["S1", "NO (1886), SI (168)"]],
+             "conteos_en_texto": ["frecuentes"]}
+    vacia = _preparada("q5", [])
+    out = auto_cite("NO aparece 1\u202f886 veces; hay 0 negativos.", [raras, vacia])
+    assert out == "NO aparece 1\u202f886 [q4] veces; hay 0 [q5] negativos."
+    assert verify_written(out, [raras, vacia]) == []
+
+
+def test_cifras_de_consultas_preparadas_se_leen_sin_modelo():
+    from analista.agents.analyst import structure_answer
+
+    text = "Hay 705 [q1] filas (10,7 [q1] %), 999 [q1] raras; las primeras 8 [q1]."
+    answer, error, tokens = structure_answer(text, [LIMITES], ScriptedLLM([]), exempt="primeras 8 filas")
+    assert error is None and tokens == {}
+    assert [c.valor for c in answer.cifras] == [705, 10.7, 999.0]
+    (problem,) = verify_figures(answer.cifras, [LIMITES])
+    assert "999" in problem
+
+
+def test_consulta_sin_filas_lo_dice():
+    from analista.agents.common import render_queries
+
+    assert render_queries([_preparada("q1", [])], with_purpose=True).endswith("(ninguna fila)")
+
+
+def test_una_tabla_repetida_se_lleva_la_linea_que_la_anuncia():
+    from analista.agents.common import settle_table_marks, strip_citations
+
+    out = settle_table_marks("{{tabla q1}}\n\nHay 46.\n\nAlgunos ejemplos son:\n\n{{tabla q1}}", [_preparada("q1", LOCALES)])
+    assert out == "{{tabla q1}}\n\nHay 46."
+    assert strip_citations("Superan el límite ([q1]).") == "Superan el límite."

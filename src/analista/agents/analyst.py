@@ -28,6 +28,7 @@ Límites (todos deterministas, fuera del LLM):
 from __future__ import annotations
 
 import operator
+import re
 from dataclasses import dataclass, field
 from typing import Annotated, Any, Literal, TypedDict
 
@@ -39,11 +40,13 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field, ValidationError
 
-from ..profile import partial_period_text
+from ..llm import is_request_too_large
+from ..profile import profile_facts_text
 from ..sql_tool import SQLRunner
 from .common import (
-    bullets, cite_tables, cited_ids, invoke_json, normalize_citations, render_queries, split_warnings, strip_citations,
-    sum_tokens, table_figures, text_of, uncited_numbers,
+    LISTED_ROWS, auto_cite, bullets, cite_tables, cited_ids, invoke_json, match_written, normalize_citations,
+    normalize_table_marks, number_digits, render_queries, replace_copied_tables, result_numbers, settle_table_marks, split_warnings,
+    strip_citations, sum_tokens, table_figures, table_ids, text_of, uncited_numbers, written_figures,
 )
 
 MAX_SQL_RETRIES = 3
@@ -97,6 +100,7 @@ class Extraccion(BaseModel):
 
 
 class Respuesta(BaseModel):
+    # Puede tener marcas {{tabla qN}}: el Reporter pone ahí el resultado de esa consulta.
     respuesta: str
     cifras: list[Cifra]
     advertencias: list[str] = Field(default_factory=list)
@@ -160,6 +164,15 @@ FORCE_ANSWER_NOTE = (
     "consultas, y aclarando en las advertencias lo que no pudiste verificar."
 )
 
+TABLES_NOTE = (
+    "No copies filas ni escribas tablas: el informe inserta la tabla de cada una de estas consultas, "
+    "con su título, donde pongas la marca {{tabla qN}} sola en una línea (por ejemplo {{tabla q1}}). "
+    "Escribí solo la explicación, breve: qué se encontró, cuántos casos hay y qué llama la atención, "
+    "con los números de estos resultados y sin calcular otros. "
+    "De los listados largos ves las primeras filas; la tabla del informe muestra más y el total está en "
+    "una columna del resultado, así que no hace falta volver a consultarlos."
+)
+
 STRUCTURE_PROMPT = """\
 Extraés datos de la respuesta de un analista. Devolvé solo un objeto JSON:
 {"cifras": [{"valor": <número o texto>, "query_id": "qN", "descripcion": "<qué representa en la respuesta>"}], \
@@ -189,6 +202,7 @@ class AnalystState(TypedDict, total=False):
     exempt_text: str       # pregunta y contexto: sus números no necesitan cita
     uncited_feedback: int  # veces que se le pidió citar números
     uncited: list[str]     # números que quedaron sin cita en la respuesta aceptada
+    draft: str             # la respuesta a la que se le pidió citar números (texto del modelo)
     final_text: str | None
     answer: dict | None
     structure_error: str | None
@@ -239,6 +253,12 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
         try:
             ai = model.invoke([system, *state["messages"], *new])
         except Exception as e:
+            if is_request_too_large(e) and state.get("draft"):
+                # El pedido de citar números reenvía toda la conversación y puede pasar del
+                # límite de tokens por pedido. La respuesta anterior estaba completa: se acepta
+                # y sus números sin cita quedan avisados en el informe.
+                update["messages"] = [AIMessage(state["draft"], response_metadata={"too_large_retry": True})]
+                return update
             failed = _rejected_generation(e)
             if failed is None:
                 raise  # error de red, de cuota, etc.: no es un problema de formato
@@ -270,9 +290,11 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
                 errors,
             )))
         elif not tool_calls:
-            text = cite_tables(normalize_citations(text_of(ai).strip()), done_queries, value_in)
+            text = normalize_citations(normalize_table_marks(text_of(ai).strip()))
+            text = replace_copied_tables(cite_tables(text, done_queries, value_in), done_queries)
+            text = auto_cite(text, done_queries, exempt=state.get("exempt_text", ""))
             ok_ids = {q["query_id"] for q in done_queries if q["ok"]}
-            bad = sorted(cited_ids(text) - ok_ids, key=lambda x: int(x[1:]))
+            bad = sorted((cited_ids(text) | set(table_ids(text))) - ok_ids, key=lambda x: int(x[1:]))
             if not text:
                 errors += 1
                 out.append(HumanMessage(_retry_msg("Tu respuesta está vacía.", errors)))
@@ -291,13 +313,15 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
                     out.append(HumanMessage(
                         f"Estos números de tu respuesta no tienen cita: {', '.join(pending)}. Todo número "
                         "tiene que salir de una consulta: citala con [qN] o, si lo calculaste vos (por "
-                        "ejemplo un porcentaje), hacé la consulta que lo calcule. Si son celdas de una tabla "
+                        "ejemplo un porcentaje), hacé la consulta que lo calcule; si no hace falta para "
+                        "responder, sacalo. Si son celdas de una tabla "
                         "copiada de un resultado, alcanza con citar esa consulta en la línea anterior a la "
                         "tabla. Después respondé de nuevo."
                     ))
                     extra["uncited_feedback"] = asked + 1
+                    extra["draft"] = text_of(ai).strip()
                 else:
-                    final_text = text
+                    final_text = settle_table_marks(text, done_queries)
                     extra["uncited"] = pending
 
         for tc in tool_calls:
@@ -341,7 +365,8 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
         return update
 
     def estructurar(state: AnalystState) -> dict:
-        answer, error, tokens = structure_answer(state["final_text"], state["queries"], llm_json)
+        answer, error, tokens = structure_answer(state["final_text"], state["queries"], llm_json,
+                                                 exempt=state.get("exempt_text", ""))
         return {"answer": answer.model_dump(), "status": "ok", "structure_error": error, "small_tokens": tokens}
 
     def siguiente(state: AnalystState) -> str:
@@ -362,7 +387,7 @@ def build_analyst_graph(llm: BaseChatModel, runner: SQLRunner, llm_small: BaseCh
     return g.compile(name="analyst", checkpointer=False)
 
 
-def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuesta, str | None, dict]:
+def structure_answer(text: str, queries: list[dict], llm_json, exempt: str = "") -> tuple[Respuesta, str | None, dict]:
     """Convierte un texto con citas [qN] en Respuesta. El texto no lo reescribe ningún LLM:
     el modelo (chico, en modo JSON) solo extrae las cifras citadas y las advertencias.
 
@@ -375,6 +400,11 @@ def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuest
     if not cited:
         # Sin números citados no hay nada que extraer (p. ej. "no se puede responder").
         return fallback, None, {}
+
+    if used and all(q.get("preparada") for q in used):
+        # Solo consultas preparadas: las cifras se leen del texto, sin modelo.
+        cifras = cited_cifras(text, used, exempt) + table_cifras(text, used)
+        return fallback.model_copy(update={"cifras": cifras}), None, {}
 
     prompt = [
         SystemMessage(STRUCTURE_PROMPT),
@@ -389,6 +419,32 @@ def structure_answer(text: str, queries: list[dict], llm_json) -> tuple[Respuest
     cifras = ext.cifras + table_cifras(text, used)
     answer = Respuesta(respuesta=clean, cifras=cifras, advertencias=ext.advertencias, texto_citado=text)
     return answer, None, sum_tokens(replies)
+
+
+def cited_cifras(text: str, queries: list[dict], exempt: str = "") -> list[Cifra]:
+    """Los números del texto con su cita, como cifras a verificar (sin LLM). Si el número no está
+    en la consulta que cita, queda como está escrito y lo rechaza la verificación del Critic, salvo que sea de los que no
+    necesitan cita (`exempt`): en "las primeras 8 [q9]" el 8 son las filas que vio el Analyst."""
+    free = number_digits(exempt)
+    by_id = {q["query_id"]: q for q in queries if q["ok"]}
+    lines = text.split("\n")
+    out = []
+    for raw, variants, ids in written_figures(text, min_digits=1, percents=True):
+        found = None
+        for qid in (i for i in ids if i in by_id):
+            q = by_id[qid]
+            n = match_written(raw, result_numbers(q))
+            if n is None and not q.get("truncated"):
+                n = match_written(raw, [len(q["rows"])])  # cuántas filas devolvió
+            if n is not None:
+                found = (int(n) if float(n).is_integer() else n, qid)
+                break
+        if found is None and number_digits(raw) <= free:
+            continue
+        valor, qid = found or (variants[0][0], ids[0])
+        line = next((ln for ln in lines if re.search(rf"(?<!\d){re.escape(raw)}(?!\d)", ln)), "")
+        out.append(Cifra(valor=valor, query_id=qid, descripcion=strip_citations(line).strip(" -*")[:80]))
+    return out
 
 
 def table_cifras(text: str, queries: list[dict]) -> list[Cifra]:
@@ -428,8 +484,9 @@ def run_analyst(
     if preloaded:
         given = (
             "\n\nEstas consultas ya se ejecutaron para esta pregunta; respondé con sus resultados y "
-            "citalas como cualquier otra (hacé otra consulta solo si falta algo):\n\n"
-            + render_queries(preloaded, max_rows=LLM_MAX_ROWS, with_purpose=True)
+            "citalas como cualquier otra (hacé otra consulta solo si falta algo).\n"
+            f"{TABLES_NOTE}\n\n"
+            + render_queries(preloaded, max_rows=LLM_MAX_ROWS, with_purpose=True, with_explanation=True)
         )
     state = graph.invoke(
         {
@@ -439,8 +496,8 @@ def run_analyst(
             "consecutive_errors": 0,
             "llm_calls": 0,
             "format_failures": 0,
-            # Los números de la pregunta, del contexto y de los períodos incompletos del perfil.
-            "exempt_text": f"{question}{extra}\n{partial_period_text(profile_text)}",
+            # Los números de la pregunta, del contexto y los que calcula el perfil (filas, períodos).
+            "exempt_text": f"{question}{extra}\n{profile_facts_text(profile_text)}\n{_listing_facts(preloaded)}",
         },
         {**(config or {}), "recursion_limit": 4 * MAX_LLM_CALLS},
     )
@@ -464,6 +521,16 @@ def run_analyst(
 # ---------------------------------------------------------------------------
 # Auxiliares
 # ---------------------------------------------------------------------------
+
+def _listing_facts(preloaded: list[dict] | None) -> str:
+    """Lo que el Analyst puede decir de un listado preparado sin citarlo: cuántas columnas tiene
+    la tabla y cuántas filas vio."""
+    listings = [q for q in preloaded or [] if q.get("totales")]
+    if not listings:
+        return ""
+    widths = {len(q["columns"]) - len(q["totales"]) - len(q.get("calculadas") or []) for q in listings}
+    return f"columnas: {', '.join(map(str, sorted(widths)))}; primeras {LISTED_ROWS} filas"
+
 
 def _rejected_generation(e: Exception) -> str | None:
     """Si el proveedor rechazó la generación por formato (Groq: code 'tool_use_failed'),

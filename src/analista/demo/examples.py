@@ -44,7 +44,9 @@ DATASETS = (
         "6.575 avisos de locales en venta por barrio y trimestre, con precio en dólares y en pesos. "
         "Datos abiertos del Gobierno de la Ciudad de Buenos Aires, con errores reales de la fuente.",
         "locales_en_venta_2020.csv",
-        ("¿Hay algo raro en estos datos?", "¿En qué barrios es más caro el metro cuadrado en dólares?"),
+        # "¿Hay algo raro en estos datos?" no está: en las corridas de prueba, con 13 columnas, el
+        # Analyst confundía una columna con otra en el texto (ver "Resultados" en el README).
+        ("¿En qué barrios es más caro el metro cuadrado en dólares?",),
     ),
     Dataset(
         "patentamientos", "Patentamientos de autos (2000-2026)",

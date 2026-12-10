@@ -23,7 +23,7 @@ export const agentMeta = (id: AgentId) => AGENTS.find((a) => a.id === id)!
 export const DEFAULT_ROLES: Record<AgentId, Role[]> = {
   planner: ['chico'],
   analyst: ['grande', 'chico'],
-  critic: ['grande'],
+  critic: ['grande', 'chico'],
   visualizer: ['chico'],
   reporter: ['grande', 'chico'],
 }
@@ -161,7 +161,7 @@ export function applyEvent(s: StageState, e: PipelineEvent): StageState {
           log({
             agent: 'critic',
             kind: 'ok',
-            text: e.approved === null ? 'Sin respuesta para revisar' : e.layer === 'determinista' ? 'Aprobó: cada cifra coincide con su consulta' : 'Aprobó la respuesta',
+            text: e.approved === null ? 'Sin respuesta para revisar' : e.layer === 'determinista' ? 'Aprobó: cada cifra coincide con su consulta' : e.layer === 'liviano' ? 'Aprobó: lo que dice coincide con los resultados' : 'Aprobó la respuesta',
           })
         }
         if (e.approved === false && !e.retry) next.doneSubq = s.doneSubq + 1

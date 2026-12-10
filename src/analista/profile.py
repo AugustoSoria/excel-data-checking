@@ -232,11 +232,20 @@ PARTIAL_HEADER = ("Períodos incompletos (si un resultado pone uno de estos per�
                   "completos, avisalo en las advertencias: si no, parece una caída):")
 
 
-def partial_period_text(profile_text: str) -> str:
-    """Las líneas de períodos incompletos de un perfil ya armado. Sus números ("11 de 12
-    meses") los calcula el perfil sin LLM: la respuesta puede repetirlos sin citar una consulta."""
+_ROWS_LINE = re.compile(r"^Tabla .+: \d+ filas$")
+
+
+def profile_facts_text(profile_text: str) -> str:
+    """Los datos que el perfil calcula sin LLM y que la respuesta puede repetir sin citar una
+    consulta: los períodos incompletos ("11 de 12 meses") y las filas de cada tabla.
+
+    Caso real (locales en venta): la respuesta mencionó "6 575" filas, el total de la tabla
+    según el perfil; el pedido de cita reenvió toda la conversación y superó los 8.000 tokens
+    por pedido de Groq."""
     out, inside = [], False
     for line in profile_text.splitlines():
+        if _ROWS_LINE.match(line):
+            out.append(line)
         if line == PARTIAL_HEADER:
             inside = True
         elif inside and line.startswith("- "):

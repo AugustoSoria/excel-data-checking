@@ -20,7 +20,10 @@ from ..charts import ChartSpec
 from ..llm import is_request_too_large
 from ..sql_tool import fmt_value
 from .analyst import Respuesta, structure_answer
-from .common import normalize_citations, sum_tokens, text_of, uncited_numbers
+from .common import (
+    TABLE_MARK, auto_cite, cited_ids, normalize_citations, strip_citations, sum_tokens, table_ids, text_of,
+    uncited_numbers,
+)
 from .critic import verify_figures
 
 CONCLUSION_PROMPT = """\
@@ -86,19 +89,22 @@ def build_report(
     used = _cited_queries(results, report)
     if used:
         md += ["## Cómo se calculó", ""]
+        inserted = {i for r in answered for i in table_ids(r["answer"].respuesta)}
         for q in used:
-            md += _query_block(q)
+            md += _query_block(q, shown=q["query_id"] in inserted)
     report.markdown = "\n".join(md).rstrip() + "\n"
     return report
 
 
-def _query_block(q: dict) -> list[str]:
+def _query_block(q: dict, shown: bool = False) -> list[str]:
     """Una consulta citada, para quien no sabe SQL: qué averigua, cómo lo calcula en palabras,
-    qué devolvió (las primeras filas) y, al final, el SQL."""
+    qué devolvió (las primeras filas) y, al final, el SQL. `shown`: su tabla ya está en la
+    respuesta, no se repite."""
     out = [f"**{q['query_id']}**: {q.get('proposito', '')}", ""]
     if q.get("explicacion"):
         out += [q["explicacion"].strip(), ""]
-    out += [*_result_table(q), "```sql", q["sql"], "```", ""]
+    result = ["Resultado: es la tabla que está en la respuesta.", ""] if shown else _result_table(q)
+    out += [*result, "```sql", q["sql"], "```", ""]
     return out
 
 
@@ -111,12 +117,32 @@ def _result_table(q: dict) -> list[str]:
     total = f"más de {len(rows)}" if q.get("truncated") else str(len(rows))
     label = "Resultado:" if len(rows) <= RESULT_ROWS and not q.get("truncated") else (
         f"Resultado (primeras {RESULT_ROWS} filas de {total}):")
+    return [label, "", *_table_lines(cols, rows[:RESULT_ROWS]), ""]
+
+
+def _table_lines(cols: list[str], rows: list[list]) -> list[str]:
     def cell(v: object) -> str:
         return _human(v).replace("|", "\\|").replace("\n", " ")
 
     lines = ["| " + " | ".join(cell(c) for c in cols) + " |", "|" + " --- |" * len(cols)]
-    lines += ["| " + " | ".join(cell(v) for v in r) + " |" for r in rows[:RESULT_ROWS]]
-    return [label, "", *lines, ""]
+    return lines + ["| " + " | ".join(cell(v) for v in r) + " |" for r in rows]
+
+
+def _inserted_table(q: dict) -> str:
+    """La tabla que reemplaza a {{tabla qN}}: el resultado de la consulta, con su título. Las
+    columnas que repiten un total en cada fila (`totales`) pasan al título."""
+    rows, cols = q["rows"], q["columns"]
+    title = f"**{(q.get('proposito') or 'Resultado').strip()}**"
+    totals = [c for c in q.get("totales") or [] if c in cols]
+    if totals:
+        total = rows[0][cols.index(totals[0])]
+        if total > len(rows):
+            title += f" (se muestran {len(rows)} de {_human(total)})"
+    elif q.get("truncated"):
+        title += f" (se muestran las primeras {len(rows)} filas)"
+    keep = [i for i, c in enumerate(cols) if c not in totals]
+    lines = _table_lines([cols[i] for i in keep], [[r[i] for i in keep] for r in rows])
+    return "\n".join([title + ":", "", *lines])
 
 
 def _human(v: object) -> str:
@@ -152,7 +178,9 @@ def _images(charts: list[ChartSpec], section: int) -> list[str]:
 
 def _answer_text(r: dict) -> str:
     if r["answer"]:
-        return r["answer"].respuesta
+        by_id = {q["query_id"]: q for q in r["queries"] if q["ok"] and q["rows"]}
+        return TABLE_MARK.sub(lambda m: _inserted_table(by_id[m.group(1)]) if m.group(1) in by_id else "",
+                              r["answer"].respuesta)
     return f"No se pudo responder: {r.get('error') or 'error desconocido'}"
 
 
@@ -182,7 +210,10 @@ def _cited_queries(results: list[dict], report: ReportResult) -> list[dict]:
     ids: list[str] = []
     for r in results:
         if r["answer"]:
-            ids += [c.query_id for c in r["answer"].cifras]
+            # También las que se citan sin una cifra ("No hay valores negativos [q5]") y las tablas.
+            cited = r["answer"].texto_citado
+            own = {c.query_id for c in r["answer"].cifras} | cited_ids(cited) | set(table_ids(cited))
+            ids += sorted(own, key=lambda q: int(q[1:]))
     if report.conclusion is not None:
         ids += [c.query_id for c in report.conclusion.cifras]
     by_id = {q["query_id"]: q for r in results for q in r["queries"] if q["ok"]}
@@ -203,7 +234,7 @@ def _conclusion(question, answered, llm, llm_small, report: ReportResult) -> str
     for r in answered:
         main = [c for c in r["answer"].cifras if not c.descripcion.startswith("celda de tabla")]
         cifras = "\n".join(f"  - {c.descripcion}: {c.valor} [{c.query_id}]" for c in main[:MAX_CONCLUSION_FIGURES])
-        text = r["answer"].respuesta
+        text = TABLE_MARK.sub("", r["answer"].respuesta).strip()
         if len(text) > MAX_CONCLUSION_ANSWER_CHARS:
             text = text[:MAX_CONCLUSION_ANSWER_CHARS].rstrip() + " (…)"
         parts.append(f"Subpregunta: {r['question']}\nRespuesta: {text}\nCifras:\n{cifras or '  (ninguna)'}")
@@ -222,12 +253,18 @@ def _conclusion(question, answered, llm, llm_small, report: ReportResult) -> str
     if not text:
         report.conclusion_error = "conclusión vacía"
         return None
-    pending = uncited_numbers(text, exempt=question)
+    queries = [q for r in answered for q in r["queries"]]
+    exempt = "\n".join([question, *(r["question"] for r in answered)])
+    if all(q.get("preparada") for q in queries if q["ok"]):
+        # Revisión estándar: las citas las pone el código. El modelo las ponía mal (2.024 con la
+        # consulta de negativos) y la conclusión se descartaba aunque sus cifras fueran ciertas.
+        text = strip_citations(text)
+    text = auto_cite(text, queries, exempt=exempt)
+    pending = uncited_numbers(text, exempt=exempt)
     if pending:
         report.conclusion_error = f"la conclusión tiene números sin cita: {', '.join(pending)}"
         return None
 
-    queries = [q for r in answered for q in r["queries"]]
     llm_json = llm_small.bind(response_format={"type": "json_object"})
     parsed, error, small_tokens = structure_answer(text, queries, llm_json)
     report.small_tokens = small_tokens

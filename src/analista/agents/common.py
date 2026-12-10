@@ -45,6 +45,8 @@ def cited_ids(text: str) -> set[str]:
 
 def strip_citations(text: str) -> str:
     # "**[q3]**" (cita en negrita) se quita entera: si no, quedan unos "****" sueltos.
+    # "(ver [q3])" no, pero "([q3])" sí: si no, queda un "()" suelto.
+    text = re.sub(r"\s*\(\s*(?:" + CITATION.pattern + r"\s*)+\)", "", text)
     text = re.sub(r"\s*\*\*(" + CITATION.pattern + r")\s*\*\*", "", text)
     return CITATION.sub("", text).strip()
 
@@ -153,6 +155,77 @@ def column_key(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", plain.lower()).strip("_")
 
 
+# ---------------------------------------------------------------------------
+# Tablas que inserta el informe
+# ---------------------------------------------------------------------------
+# En la revisión estándar el Analyst no copia las tablas: escribe la marca {{tabla q1}} y el
+# Reporter pone ahí el resultado de esa consulta. Caso real (locales en venta): copiando a mano
+# 46 filas de 13 columnas, el modelo puso la comuna en "veces" en 43 filas, y solo esa
+# subpregunta gastó 52.000 tokens (la tabla se escribió dos veces).
+
+TABLE_MARK = re.compile(r"\{\{tabla (q\d+)\}\}")
+# Variantes que pueden escribir los modelos: "{tabla q1}", "[tabla: q1]", "**{{Tabla [q1]}}**".
+_TABLE_MARK_VARIANT = re.compile(
+    r"[*_`]*[\[{\u3010]{1,2}\s*tabla\s*:?\s*[\[\u3010]?\s*(q\d+(?:\s*,\s*q\d+)*)\s*[\]\u3011]?\s*[\]}\u3011]{1,2}[*_`]*[ \t]*[.:]?",
+    re.IGNORECASE)
+
+
+def table_mark(query_id: str) -> str:
+    return "{{tabla " + query_id + "}}"
+
+
+def table_ids(text: str) -> list[str]:
+    """Las consultas cuya tabla inserta el informe, en orden."""
+    return list(dict.fromkeys(TABLE_MARK.findall(text)))
+
+
+def _mark_block(ids: list[str]) -> str:
+    return "\n\n" + "\n\n".join(table_mark(i) for i in ids) + "\n\n"
+
+
+def normalize_table_marks(text: str) -> str:
+    """Lleva las variantes a "{{tabla q1}}", cada una sola en su línea. Va antes que
+    `normalize_citations`, que leería "[tabla q1]" como una cita."""
+    return _TABLE_MARK_VARIANT.sub(lambda m: _mark_block(re.findall(r"q\d+", m.group(1))), text)
+
+
+def replace_copied_tables(text: str, queries: list[dict]) -> str:
+    """Las tablas que el modelo copió igual de una consulta preparada se cambian por la marca:
+    la que arma el código no puede tener errores de copia."""
+    prepared = {q["query_id"] for q in queries if q["ok"] and q.get("preparada")}
+    for start, _, end, ids in reversed(cited_tables(text)):
+        if set(ids) <= prepared:
+            text = text[:start] + _mark_block(ids) + text[end:]
+    return text
+
+
+def settle_table_marks(text: str, queries: list[dict]) -> str:
+    """Deja una marca por tabla, sin las de consultas sin filas, y agrega al final (antes de
+    las advertencias) las consultas preparadas con filas que el modelo no ubicó."""
+    by_id = {q["query_id"]: q for q in queries if q["ok"]}
+    body, _ = split_warnings(text)
+    rest = text[len(body):]
+    seen: set[str] = set()
+
+    def keep(m: re.Match) -> str:
+        qid = m.group(1)
+        if qid in seen:
+            return _MASK
+        if not by_id.get(qid, {}).get("rows"):
+            return ""
+        seen.add(qid)
+        return m.group(0)
+
+    body = TABLE_MARK.sub(keep, body)
+    # Con una tabla repetida se va también la línea que la anunciaba ("Algunos ejemplos son:").
+    body = re.sub(r"(?:(?<=\n)|^)[^\n|]*:[*_ ]*\n+" + _MASK, "", body).replace(_MASK, "")
+    missing = [i for i in table_ids(rest) if i not in seen and by_id.get(i, {}).get("rows")]
+    missing += [i for i, q in by_id.items() if q.get("preparada") and q["rows"] and i not in seen | set(missing)]
+    if missing:
+        body = body.rstrip() + _mark_block(missing)
+    return re.sub(r"\n{3,}", "\n\n", body + TABLE_MARK.sub("", rest)).strip()
+
+
 def cite_tables(text: str, queries: list[dict], in_cells) -> str:
     """Cita las tablas sin cita cuyos números figuran todos en el resultado de una misma
     consulta (agrega "[qN]" al encabezado). Es la misma comprobación que la verificación: una
@@ -248,6 +321,16 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
     """
     # Las citas se enmascaran (sin cambiar posiciones) para que el "2" de "[q2]" no cuente
     # como un número; la máscara marca dónde había una cita.
+    return list(dict.fromkeys(m.group(0).strip() for m in _uncited_matches(text, exempt)))
+
+
+def number_digits(text: str) -> set[str]:
+    """Los números de un texto, por sus dígitos: "127 466,35" y "127.466,35" son el mismo."""
+    return {_digits(n) for n in _NUMBER.findall(_not_figures(text))}
+
+
+def _uncited_matches(text: str, exempt: str) -> list[re.Match]:
+    """Las apariciones de esos números, con sus posiciones en `text`."""
     clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _not_figures(text))
     matches = list(_NUMBER.finditer(clean))
     tables = [(a, b) for a, _, b, _ in cited_tables(text)]
@@ -258,15 +341,75 @@ def uncited_numbers(text: str, exempt: str = "") -> list[str]:
         if _MASK in tail or any(a <= m.start() < b for a, b in tables):
             cited.add(_digits(m.group(0)))
         else:
-            uncited.append(m.group(0))
-    exempt_digits = {_digits(n) for n in _NUMBER.findall(_not_figures(exempt))}
-    out = []
-    for n in uncited:
-        d = _digits(n)
-        if d in cited or d in exempt_digits or _YEAR.fullmatch(n):
-            continue
-        out.append(n.strip())
-    return list(dict.fromkeys(out))
+            uncited.append(m)
+    exempt_digits = number_digits(exempt)
+    return [m for m in uncited
+            if _digits(m.group(0)) not in cited | exempt_digits and not _YEAR.fullmatch(m.group(0))]
+
+
+# ---------------------------------------------------------------------------
+# Citas que pone el código (consultas preparadas)
+# ---------------------------------------------------------------------------
+
+def result_numbers(q: dict, summary_only: bool = False) -> list[float]:
+    """Los números de un resultado, también los conteos escritos en un texto armado por la
+    consulta ("NO (1886), SI (168)"). `summary_only`: de un listado de filas, solo las columnas
+    que calcula la consulta (totales, veces), no los datos de las filas."""
+    cols = q.get("columns") or []
+    computed = set(q.get("totales") or []) | set(q.get("calculadas") or [])
+    in_text = set(q.get("conteos_en_texto") or [])
+    out: list[float] = []
+    for row in q["rows"]:
+        for c, v in zip(cols, row):
+            if summary_only and q.get("totales") and c not in computed:
+                continue
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v:
+                out.append(float(v))
+            elif c in in_text and isinstance(v, str):
+                out += [float(n) for n in re.findall(r"\((\d+)\)", v)]
+    return out
+
+
+def match_written(raw: str, numbers: list[float]) -> float | None:
+    """El número del resultado que, redondeado o truncado a los decimales escritos, es `raw`."""
+    for v, dec in _with_decimals(raw):
+        for n in numbers:
+            if abs(v - abs(n)) < 10 ** -dec - 1e-9:
+                return n
+    return None
+
+
+def auto_cite(text: str, queries: list[dict], exempt: str = "") -> str:
+    """Pone la cita a los números sin cita que figuran en el resultado de una consulta preparada.
+
+    Caso real (locales en venta): el Analyst escribía bien los números pero sin citarlos. El
+    pedido de que los cite reenvía toda la conversación, y además hacía consultas propias para
+    recalcular lo que ya tenía: 55.000 de los 114.000 tokens de la corrida. Un número que no
+    está en ningún resultado sigue sin cita y vuelve al modelo.
+
+    Los números de menos de 4 dígitos solo se buscan en los resúmenes y totales: entre los datos
+    de las filas, un 1 o un 14 aparecen siempre."""
+    prepared = [q for q in queries if q["ok"] and q.get("preparada")]
+    if not prepared:
+        return text
+
+    def source(raw: str) -> str | None:
+        if _digits(raw) == "0":
+            empty = next((q["query_id"] for q in prepared if not q["rows"]), None)
+            if empty:
+                return empty
+        scopes = [True, False] if len(_digits(raw)) >= MIN_WRITTEN_DIGITS else [True]
+        return next((q["query_id"] for summary in scopes for q in prepared
+                     if match_written(raw, result_numbers(q, summary)) is not None), None)
+
+    for m in reversed(_uncited_matches(text, exempt)):
+        line = text[text.rfind("\n", 0, m.start()) + 1:m.start()]
+        if line.lstrip().startswith("|"):
+            continue  # una tabla se cita entera (ver `cite_tables`)
+        qid = source(m.group(0))
+        if qid:
+            text = f"{text[:m.end()]} [{qid}]{text[m.end():]}"
+    return text
 
 
 # Lo que sigue a un número y lo vuelve un redondeo o un valor derivado ("14,7 millones",
@@ -275,13 +418,14 @@ _UNIT_AFTER = re.compile(r"\s*(%|por\s*ciento|mil\b|mill|M\b|MM\b|k\b)", re.IGNO
 MIN_WRITTEN_DIGITS = 4  # "5 sucursales [q1]" es un conteo del texto, no una celda
 
 
-def written_figures(text: str, min_digits: int = MIN_WRITTEN_DIGITS) -> list[tuple[str, list[tuple[float, int]], list[str]]]:
+def written_figures(text: str, min_digits: int = MIN_WRITTEN_DIGITS, percents: bool = False) -> list[tuple[str, list[tuple[float, int]], list[str]]]:
     """Números escritos con su cita propia ("11.241.221,22 [q2]"): (texto, interpretaciones
     como (valor, decimales escritos), ids citados).
 
     Mismo criterio que `uncited_numbers` para saber a qué cita corresponde un número. Quedan
     afuera las tablas citadas (las verifica `table_figures`), los años, las fechas, los
-    identificadores, los números de menos de `min_digits` dígitos y los seguidos de una unidad."""
+    identificadores, los números de menos de `min_digits` dígitos y los seguidos de una unidad
+    (`percents`: los porcentajes sí se incluyen)."""
     clean = CITATION.sub(lambda m: _MASK * len(m.group(0)), _not_figures(text))
     matches = list(_NUMBER.finditer(clean))
     tables = [(a, b) for a, _, b, _ in cited_tables(text)]
@@ -294,7 +438,8 @@ def written_figures(text: str, min_digits: int = MIN_WRITTEN_DIGITS) -> list[tup
             continue
         end = _next_figure_start(matches, i, len(clean))
         tail = re.split(r"[\n|]", clean[m.end():end], maxsplit=1)[0]
-        if _MASK not in tail or _UNIT_AFTER.match(tail):
+        unit = _UNIT_AFTER.match(tail)
+        if _MASK not in tail or (unit and not (percents and unit.group(1)[0] in "%pP")):
             continue
         cite_at = m.end() + tail.index(_MASK)
         ids = cited_ids(text[cite_at:cite_at + tail.count(_MASK) + 1])
@@ -330,12 +475,22 @@ def bullets(text: str) -> list[str]:
     return [strip_citations(i) for i in items if i]
 
 
+LISTED_ROWS = 8  # filas que ve un modelo de un listado preparado (la tabla la inserta el informe)
+
+
 def render_queries(
     queries: list[dict], max_rows: int | None = None, with_sql: bool = False, with_purpose: bool = False,
-    extra_rows: dict[str, set[int]] | None = None,
+    extra_rows: dict[str, set[int]] | None = None, labeled: bool = False, with_explanation: bool = False,
 ) -> str:
     """`extra_rows`: por consulta, índices de filas que se muestran aunque pasen de `max_rows`
-    (las que contienen las cifras citadas); las salteadas quedan marcadas."""
+    (las que contienen las cifras citadas); las salteadas quedan marcadas.
+
+    `labeled`: cada valor con el nombre de su columna ("direccion=1; en_galeria=4520"). El
+    modelo chico, con una fila de 12 columnas separadas por "|", le asignaba los valores a la
+    columna equivocada (decía que direccion tenía 0 nulos cuando tenía 1).
+
+    De los listados de la revisión estándar (los que traen `totales`) se muestran solo las
+    primeras filas: el total está en una columna y la tabla completa la inserta el informe."""
     parts = []
     for q in queries:
         head = f"[{q['query_id']}]"
@@ -349,16 +504,28 @@ def render_queries(
             head += f"SQL: {sql}\nResultado:"
         elif with_purpose:
             head += f" {q.get('proposito', '')}:"
+            if with_explanation and q.get("explicacion"):
+                head += f"\nQué hace: {q['explicacion']}\nResultado:"
         all_rows = q["rows"]
         limit = len(all_rows) if max_rows is None else max_rows
+        if q.get("totales"):
+            limit = min(limit, LISTED_ROWS)
         keep = sorted(set(range(min(limit, len(all_rows))))
                       | {i for i in (extra_rows or {}).get(q["query_id"], set()) if i < len(all_rows)})
-        lines = [head, " | ".join(q["columns"])]
+        lines = [head] if labeled else [head, " | ".join(q["columns"])]
+        if not all_rows:
+            # Dicho, no solo el encabezado: con el encabezado solo, el Analyst leyó una fila
+            # ("1 fila contiene al menos un número negativo").
+            lines.append("(ninguna fila)")
         prev = -1
         for i in keep:
             if i > prev + 1:
                 lines.append(f"(… {i - prev - 1} filas sin mostrar; la siguiente es la fila {i + 1})")
-            lines.append(" | ".join(fmt_value(v) for v in all_rows[i]))
+            if labeled:
+                lines.append(f"fila {i + 1}: " + "; ".join(
+                    f"{c}={fmt_value(v)}" for c, v in zip(q["columns"], all_rows[i])))
+            else:
+                lines.append(" | ".join(fmt_value(v) for v in all_rows[i]))
             prev = i
         if q.get("truncated") or prev < len(all_rows) - 1:
             lines.append("(hay más filas)")

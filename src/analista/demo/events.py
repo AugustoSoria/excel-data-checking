@@ -35,7 +35,7 @@ NODE_AGENT = {
 AGENT_ROLES = {
     "planner": ["chico"],
     "analyst": ["grande", "chico"],
-    "critic": ["grande"],
+    "critic": ["grande", "chico"],
     "visualizer": ["chico"],
     "reporter": ["grande", "chico"],
 }

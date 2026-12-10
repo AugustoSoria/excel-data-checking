@@ -79,14 +79,17 @@ def test_anio_completo_no_se_marca(write_csv, load):
 def test_los_numeros_del_periodo_incompleto_no_piden_cita(write_csv, load):
     # Caso real: "corresponde a 11 meses" quedó marcado como número sin verificar.
     from analista.agents.common import uncited_numbers
-    from analista.profile import partial_period_text
+    from analista.profile import profile_facts_text
 
     rows = [f"2025;{m};1" for m in range(1, 13)] + [f"2026;{m};1" for m in range(1, 12)]
     result, runner = load(write_csv("anio;mes;cantidad\n" + "\n".join(rows) + "\n"))
-    exempt = partial_period_text(render_profiles(profile_tables(result, runner)))
+    exempt = profile_facts_text(render_profiles(profile_tables(result, runner)))
     assert "11 de 12 meses" in exempt
     assert uncited_numbers("2026 está incompleto: son 11 meses.", exempt=exempt) == []
     assert uncited_numbers("2026 está incompleto: son 11 meses.") == ["11"]
+    # Las filas de la tabla, también (caso real: "de las 6 575 filas").
+    assert "23 filas" in exempt
+    assert uncited_numbers("De las 23 filas, ninguna tiene nulos.", exempt=exempt) == []
 
 
 def test_columna_calculada_sin_el_descuento(write_csv, load):

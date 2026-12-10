@@ -30,6 +30,7 @@ from ..ingest import TableInfo
 MAX_SUBQUESTIONS = 4
 TUKEY_K = 3
 LIST_LIMIT = 20         # filas que se listan por hallazgo (el total sale de count(*) OVER ())
+GROUPS_LIMIT = 50       # grupos de filas repetidas que se listan (la pregunta es cuáles son)
 LONG_TAIL_SHARE = 0.03  # columnas con más filas "extremas" que esto: cola larga, no se listan
 # Categorías casi únicas: en columnas de texto con pocos valores distintos y bastantes filas.
 RARE_MAX_DISTINCT = 20
@@ -46,6 +47,8 @@ MAX_PAIR_COLUMNS = 12   # columnas numéricas que se comparan de a pares
 
 def standard_review(tables: list[TableInfo]) -> list[dict]:
     """[{"pregunta": str, "consultas": [{"proposito": str, "explicacion": str, "sql": str}]}],
+    más "totales" en los listados: las columnas que repiten un total en cada fila (la primera,
+    cuántas filas hay). La tabla que inserta el informe las muestra en el título.
     hasta 4 revisiones. La explicación (para quien no sabe SQL) se escribe acá, a mano: es exacta
     por construcción, como la consulta."""
     where = _join([t.name for t in tables])
@@ -83,28 +86,50 @@ def standard_review(tables: list[TableInfo]) -> list[dict]:
 def _duplicates(t: TableInfo) -> dict:
     return {
         "proposito": f"Grupos de filas idénticas en {t.name} (veces = cuántas veces aparece cada una)",
+        "totales": ["grupos_repetidos", "filas_repetidas"],
+        "calculadas": ["veces"],
         "explicacion": "Junta las filas que tienen todas sus columnas iguales y se queda con las que "
                        "aparecen más de una vez. «veces» es cuántas veces aparece cada una y "
-                       f"«grupos_repetidos», cuántas filas distintas están repetidas (se listan hasta {LIST_LIMIT}).",
-        "sql": f"SELECT *, count(*) OVER () AS grupos_repetidos FROM ("
-               f"SELECT *, count(*) AS veces FROM {_q(t.name)} GROUP BY ALL HAVING count(*) > 1) "
-               f"ORDER BY veces DESC LIMIT {LIST_LIMIT}",
+                       f"«grupos_repetidos», cuántas filas distintas están repetidas (se listan hasta "
+                       f"{GROUPS_LIMIT}). «filas_repetidas» suma las filas de todos esos grupos.",
+        "sql": f"SELECT *, count(*) OVER () AS grupos_repetidos, CAST(sum(veces) OVER () AS BIGINT) "
+               f"AS filas_repetidas FROM (SELECT *, count(*) AS veces FROM {_q(t.name)} GROUP BY ALL "
+               f"HAVING count(*) > 1) ORDER BY veces DESC, {_q(t.columns[0].name)} LIMIT {GROUPS_LIMIT}",
     }
 
 
 def _nulls(t: TableInfo) -> list[dict]:
+    """Una fila por columna con nulos, y en cada fila con nulos, cuáles están vacías.
+
+    Antes era una sola fila con una columna por columna de la tabla. Caso real (locales en
+    venta): en "1 | 0 | 0 | … | 4520 | 0" el Analyst vio solo el 4520 y escribió que
+    en_galeria era la única columna con nulos (direccion tenía 1); los revisores, con modelo
+    chico o grande, tampoco vieron el 1."""
     names = [c.name for c in t.columns]
     counts = ", ".join(f"count(*) FILTER (WHERE {_q(n)} IS NULL) AS {_q(n)}" for n in names)
     any_null = " OR ".join(f"{_q(n)} IS NULL" for n in names)
+    empty = ", ".join(f"CASE WHEN {_q(n)} IS NULL THEN '{_lit(n)}' END" for n in names)
     return [
-        {"proposito": f"Cantidad de valores nulos por columna en {t.name}",
-         "explicacion": "Cuenta, en cada columna, cuántas filas tienen la celda vacía.",
-         "sql": f"SELECT {counts} FROM {_q(t.name)}"},
+        {"proposito": f"Valores nulos por columna en {t.name}",
+         "explicacion": "Cuenta, en cada columna, cuántas filas tienen la celda vacía. Solo muestra "
+                        "las columnas que tienen alguna; si no devuelve filas, no hay celdas vacías.",
+         "sql": f"SELECT columna, nulos, round(100.0 * nulos / __filas, 2) AS porcentaje "
+                f"FROM (SELECT count(*) AS __filas, {counts} FROM {_q(t.name)}) "
+                f"UNPIVOT (nulos FOR columna IN ({', '.join(_q(n) for n in names)})) "
+                f"WHERE nulos > 0 ORDER BY nulos DESC, columna"},
+        # Primero las combinaciones de columnas vacías menos frecuentes: con 4520 filas sin
+        # en_galeria, la única sin direccion no aparecía entre las primeras 20.
         {"proposito": f"Filas de {t.name} con algún valor nulo",
-         "explicacion": f"Lista las filas que tienen al menos una celda vacía (hasta {LIST_LIMIT}). "
-                        "«filas_con_nulos» es el total de esas filas.",
-         "sql": f"SELECT *, count(*) OVER () AS filas_con_nulos FROM {_q(t.name)} "
-                f"WHERE {any_null} LIMIT {LIST_LIMIT}"},
+         "totales": ["filas_con_nulos"],
+         "calculadas": ["columnas_vacias"],
+         "explicacion": f"Lista las filas que tienen al menos una celda vacía (hasta {LIST_LIMIT}), "
+                        "primero las de las combinaciones de columnas vacías menos frecuentes. "
+                        "«columnas_vacias» dice cuáles están vacías en cada fila y «filas_con_nulos» "
+                        "es el total de esas filas.",
+         "sql": f"SELECT * EXCLUDE (__r, __veces) FROM (SELECT *, count(*) OVER (PARTITION BY columnas_vacias) "
+                f"AS __veces FROM (SELECT *, concat_ws(', ', {empty}) AS columnas_vacias, "
+                f"count(*) OVER () AS filas_con_nulos, rowid AS __r FROM {_q(t.name)} WHERE {any_null})) "
+                f"ORDER BY __veces, __r LIMIT {LIST_LIMIT}"},
     ]
 
 
@@ -125,6 +150,7 @@ def _rare_categories(t: TableInfo) -> dict | None:
             f"AND (SELECT count(*) FROM {_q(t.name)}) >= {RARE_MIN_ROWS}")
     return {
         "proposito": f"Categorías que aparecen solo una o dos veces en columnas de pocos valores de {t.name}",
+        "conteos_en_texto": ["valores_frecuentes"],
         "explicacion": f"En cada columna de texto con entre 2 y {RARE_MAX_DISTINCT} valores distintos (y al menos "
                        f"{RARE_MIN_ROWS} filas), busca los valores que aparecen {RARE_MAX_COUNT} veces o menos: "
                        "suelen ser errores de tipeo de un valor frecuente. «valores_frecuentes» muestra los "
@@ -143,6 +169,7 @@ def _negatives(t: TableInfo) -> dict | None:
         return None
     cond = " OR ".join(f"{_q(n)} < 0" for n in names)
     return {"proposito": f"Filas de {t.name} con algún valor negativo",
+            "totales": ["filas_con_negativos"],
             "explicacion": f"Lista las filas con algún número menor que cero en {_join(names)} "
                            f"(hasta {LIST_LIMIT}). «filas_con_negativos» es el total de esas filas.",
             "sql": f"SELECT *, count(*) OVER () AS filas_con_negativos FROM {_q(t.name)} "
@@ -174,12 +201,20 @@ def _mismatched_columns(t: TableInfo) -> list[dict]:
         {"proposito": f"Columnas de {t.name} que suelen ser una la otra por un factor, pero son iguales en algunas filas",
          "explicacion": "Compara las columnas numéricas de a pares. Busca pares donde, en la mayoría de las "
                         f"filas, una es la otra multiplicada por un número estable de al menos {FACTOR_MIN} "
-                        "(«factor_habitual», por ejemplo una cotización), pero que en algunas filas son "
+                        "(«relacion_habitual» dice cuál es cuál; «factor_habitual» es la mediana de ese "
+                        "número, por ejemplo una cotización), pero que en algunas filas son "
                         "iguales («filas_iguales»): en esas filas probablemente no se aplicó la conversión.",
-         "sql": f"{s}SELECT columna, por AS suele_ser_columna_por, round(factor, 2) AS factor_habitual, "
-                f"iguales AS filas_iguales, (SELECT count(*) FROM {_q(t.name)}) AS filas FROM f "
+         # La relación, escrita entera. Antes eran dos columnas (columna = usdm2,
+         # suele_ser_columna_por = pesosm2) y el Analyst la leyó al revés: "usdm2 es pesosm2
+         # multiplicada por la cotización".
+         "sql": f"{s}SELECT por || ' = ' || columna || ' × ' || replace(CAST(round(factor, 2) AS VARCHAR), '.', ',') "
+                f"AS relacion_habitual, round(factor, 2) AS factor_habitual, "
+                f"iguales AS filas_iguales, (SELECT count(*) FROM {_q(t.name)}) AS filas, "
+                f"round(100.0 * iguales / (SELECT count(*) FROM {_q(t.name)}), 1) AS porcentaje_iguales FROM f "
                 f"ORDER BY filas_iguales DESC"},
         {"proposito": f"Filas de {t.name} donde esas columnas son iguales",
+         "totales": ["filas_con_columnas_iguales"],
+         "calculadas": ["columnas_iguales"],
          "explicacion": f"Lista las filas donde se da esa igualdad (hasta {LIST_LIMIT}). «columnas_iguales» dice "
                         "qué par coincide y «filas_con_columnas_iguales», el total de esas filas.",
          "sql": f"{s}, e AS (SELECT a.fila, string_agg(f.columna || '=' || f.por, ' ') AS columnas_iguales "
@@ -242,9 +277,11 @@ def _extremes(t: TableInfo) -> list[dict]:
                         "la columna tiene muchos valores altos normales y sus filas no se listan como raras.",
          "sql": base + limits},
         {"proposito": f"Filas de {t.name} fuera de los límites de Tukey ({k}·IQR), las más alejadas primero",
+         "totales": ["filas_extremas"],
+         "calculadas": ["columnas_fuera_de_rango", "distancia_iqr"],
          "explicacion": f"Lista las filas con algún valor fuera de esos límites (hasta {LIST_LIMIT}), sin contar "
                         "las columnas de cola larga, ordenadas por cuánto se alejan: «distancia_iqr» es cuántos "
-                        "IQR pasan del límite. «columnas_fuera_de_rango» dice en qué columnas y "
+                        "IQR pasan del límite, en la columna donde más se alejan (no es una suma). «columnas_fuera_de_rango» dice en qué columnas y "
                         "«filas_extremas», el total de esas filas.",
          "sql": f"{base}SELECT t.*, trim({flagged}) AS columnas_fuera_de_rango, round({far}, 1) AS distancia_iqr, "
                 f"count(*) OVER () AS filas_extremas FROM {_q(t.name)} AS t, c "

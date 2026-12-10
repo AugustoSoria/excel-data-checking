@@ -50,7 +50,7 @@ la conversación.
   errores reales: el precio por m² en pesos igual al de dólares en el primer trimestre, "S1"
   en lugar de "SI") y patentamientos de autos por provincia de 2000 a noviembre de 2026
   (datos abiertos del DNRPA, con el último año incompleto).
-- **Corridas grabadas**: dos corridas reales por archivo de prueba. Se
+- **Corridas grabadas**: una o dos corridas reales por archivo de prueba. Se
   reproduce el trabajo de los agentes con sus tiempos reales y después se muestra el informe,
   con su **traza pública en Langfuse**. No gastan tokens. Se generan con
   `uv run python -m analista.demo.precompute` (con `--rehacer` se regeneran los que ya están).
@@ -138,11 +138,18 @@ hasta su último decimal.
 - **Recuperación de errores de SQL:** en estas corridas no hubo errores de SQL. En corridas
   anteriores el Analyst se recuperó de los que tuvo; además, los tests la cubren con un LLM
   simulado.
-- **Limitación conocida:** la verificación determinista comprueba los números, no las
-  afirmaciones en texto. Como las respuestas de la revisión estándar no pasan por el Critic
-  con LLM, una advertencia sin respaldo puede llegar al informe. En la corrida del 30/11
-  pasó una: "también aparecen valores nulos en otras columnas", cuando solo `sucursal` tiene
-  nulos.
+- **Afirmaciones sin respaldo en la revisión estándar:** la verificación determinista
+  comprueba los números, no las afirmaciones en texto. En la corrida del 30/11 llegó al
+  informe una advertencia falsa: "también aparecen valores nulos en otras columnas", cuando
+  solo `sucursal` tiene nulos. Desde el 08/12 esas respuestas pasan por el Critic liviano
+  (ver Diseño); esta corrida es anterior, y también lo es a las tablas y citas que pone el
+  código en esa revisión.
+- **Limitación conocida, la pregunta exploratoria en tablas anchas:** con los locales en venta
+  (12 columnas), el 10/12 el informe decía que una dirección se repetía 14 veces. Eran 3: el
+  modelo leyó la columna de la comuna. La tabla, que la inserta el código, estaba bien, pero
+  la frase pasó los controles porque el 14 figura en esa fila, y el Critic liviano la rechazó
+  la primera vez y la aprobó la segunda. Esa corrida gastó unos 80.000 tokens. Por eso esa
+  pregunta no está entre las corridas grabadas de ese archivo.
 
 El detalle por caso y las trayectorias quedan en `evals/resultados/` al correr la
 evaluación. La evaluación corre sin modelos de respaldo, para comparar siempre los mismos
@@ -187,6 +194,17 @@ modelos.
     límites no se lista, porque eso no es un error sino una distribución con muchos valores altos
     normales. La antigüedad de los locales, casi siempre 0, marcaba 705 locales de 45 años
     o más. Las filas se ordenan por cuánto se alejan del límite.
+
+  Las tablas de esta revisión las inserta el código desde el resultado de cada consulta: el
+  Analyst escribe solo la explicación y marca con `{{tabla q1}}` dónde va cada una. Copiando a
+  mano una tabla de 46 filas y 13 columnas, el modelo puso el número de comuna en la columna
+  `veces` en 43 filas, y solo esa subpregunta gastó unos 52.000 tokens.
+
+  También pone el código las citas de los números que figuran en esos resultados, y lee de
+  ahí las cifras a verificar. El modelo escribía bien los números pero sin citarlos, y el
+  pedido de que los citara lo llevaba a recalcular lo que ya tenía: unos 55.000 de los
+  114.000 tokens de una corrida. Un número que no está en ningún resultado sigue volviendo
+  al modelo.
 - **Critic** ([critic.py](src/analista/agents/critic.py)): primero una verificación sin LLM
   (cada cifra tiene que figurar en el resultado de la consulta que cita; las celdas de una
   tabla citada, también, y cada fila de la tabla tiene que ser una fila del resultado, con sus
@@ -200,7 +218,18 @@ modelos.
   99.409,93). Si pasa, una revisión con el modelo principal (¿la consulta
   responde la pregunta?, ¿se usaron bien las columnas?). Puede devolver el trabajo al Analyst
   una vez. Las respuestas que solo citan consultas de la revisión estándar no pasan por la
-  revisión con LLM: esas consultas son correctas por construcción.
+  revisión con el modelo principal, porque esas consultas son correctas por construcción. Sus
+  afirmaciones en texto ("es la única columna con nulos") las revisa el **Critic liviano**:
+  el modelo chico, sin el perfil ni el SQL, compara lo que dice la respuesta con los
+  resultados. No gasta tokens del modelo grande; del chico usó entre 4.100 y 5.600 por
+  respuesta en la primera corrida real (locales en venta), antes de que las tablas las
+  insertara el código. Los
+  resultados se le muestran con el nombre de la columna junto a cada valor
+  (`columna=direccion; nulos=1`): con una fila de 12 columnas separadas por "|" atribuía mal
+  los valores. Para que funcionara también hubo que cambiar la consulta de nulos. Antes era
+  una fila con una columna por cada columna de la tabla ("1 | 0 | … | 4520"), y ni el
+  Analyst ni el modelo grande veían el 1 entre los ceros. Ahora es una fila por cada columna
+  que tiene nulos.
 - **Reporter** ([reporter.py](src/analista/agents/reporter.py)): el informe Markdown lo arma
   código, copiando las respuestas verificadas. Con varias subpreguntas, un LLM escribe la
   conclusión, que pasa por la misma verificación; si no la pasa, se omite.

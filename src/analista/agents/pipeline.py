@@ -43,7 +43,7 @@ from ..profile import profile_tables, render_profiles
 from ..llm import model_name
 from ..sql_tool import SQLRunner
 from .analyst import run_analyst
-from .common import add_tokens
+from .common import TABLE_MARK, add_tokens
 from .critic import CriticResult, review
 from .planner import MAX_SUBQUESTIONS, make_plan
 from .reporter import build_report
@@ -108,8 +108,14 @@ def _run_preloaded(runner: SQLRunner, specs: list[dict]) -> list[dict]:
             "explicacion": spec.get("explicacion", ""), "sql": res.sql, "ok": res.ok,
             "error": res.error, "columns": res.columns, "rows": res.rows, "truncated": res.truncated,
             "elapsed_s": round(res.elapsed_s, 4),
-            # Armada por el sistema (correcta por construcción; el Critic no la revisa con LLM).
+            # Armada por el sistema (correcta por construcción): el Critic no la revisa con el
+            # modelo principal, solo compara con el chico lo que la respuesta dice de ella.
             "preparada": True,
+            # Columnas que repiten un total en cada fila (la primera, cuántas filas hay en total).
+            "totales": spec.get("totales", []),
+            # Otras columnas que calcula la consulta, y textos que llevan conteos adentro.
+            "calculadas": spec.get("calculadas", []),
+            "conteos_en_texto": spec.get("conteos_en_texto", []),
             # Son listados de filas y estadísticos de columnas distintas: no se grafican.
             "graficable": False,
         })
@@ -193,9 +199,9 @@ def build_pipeline(
         if current["status"] == "ok":
             critic = review(
                 current["question"], state["question"], state["profile_text"],
-                current["answer"], current["queries"], llm,
+                current["answer"], current["queries"], llm, llm_small,
             )
-            update["usage"] = [_usage("critic", "grande", critic.tokens)]
+            update["usage"] = [_usage("critic", critic.model, critic.tokens)]
         else:
             critic = None  # no hay respuesta que revisar: el error va directo al informe
         current["critic"] = critic
@@ -437,13 +443,16 @@ def _clip(text: str, n: int) -> str:
 
 
 def _revision_note(current: dict, critic: CriticResult) -> str:
-    sqls = "\n".join(f"  {q['query_id']}: {q['sql']}" for q in current["queries"] if q["ok"])
+    # Las preparadas no van: se vuelven a ejecutar y el Analyst las recibe con ids nuevos (por eso
+    # también se sacan las marcas de tablas de la respuesta anterior).
+    sqls = "\n".join(f"  {q['query_id']}: {q['sql']}" for q in current["queries"] if q["ok"] and not q.get("preparada"))
+    previous = TABLE_MARK.sub("(tabla)", current["answer"].respuesta)
     return (
         "Un revisor rechazó tu intento anterior para esta pregunta. Rehacé el análisis "
         "corrigiendo lo que señala. El usuario no ve el intento anterior ni esta revisión: "
         "escribí la respuesta completa, como si fuera la primera, sin mencionar correcciones, "
         "errores previos ni al revisor.\n"
-        f"Tu respuesta anterior: {_clip(current['answer'].respuesta, MAX_REVISION_ANSWER_CHARS)}\n"
+        f"Tu respuesta anterior: {_clip(previous, MAX_REVISION_ANSWER_CHARS)}\n"
         f"Consultas que habías hecho:\n{sqls or '  (ninguna)'}\n"
         f"{critic.feedback()}"
     )

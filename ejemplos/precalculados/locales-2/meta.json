@@ -1,9 +1,0 @@
-{
-  "dataset": "locales",
-  "pregunta": "¿En qué barrios es más caro el metro cuadrado en dólares?",
-  "fecha": "2026-12-06",
-  "modelo": "openai/gpt-oss-120b",
-  "tokens": 20162,
-  "segundos": 81.5,
-  "traza": "https://us.cloud.langfuse.com/project/cmwwpopbj0536ad0e29yzvviv/traces/27a0a7b4de2582da9db4623649e51a86"
-}
